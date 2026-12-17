@@ -19,7 +19,7 @@
 import { request } from "undici";
 import { withAuthRetry } from "../../auth/index.js";
 import { logger, getErrorMessage } from "../../utils/index.js";
-import { SNC_CONFIG } from "../../config/index.js";
+import { SNOWPASS_CONFIG } from "../../config/index.js";
 import { getTableRecords } from "../table/index.js";
 
 /** Result returned by executeBackgroundScript */
@@ -115,12 +115,12 @@ export async function resolveImpersonationUser(
 export function buildImpersonatedScript(script: string, target: ImpersonationTarget): string {
 	const sysIdLiteral = JSON.stringify(target.sysId);
 	const failMessageLiteral = JSON.stringify(
-		`servicenow-mcp impersonation pre-flight failed: cannot impersonate ${target.label} (${target.sysId}). ` +
+		`Snowpass impersonation pre-flight failed: cannot impersonate ${target.label} (${target.sysId}). ` +
 			`Requires admin credentials, or the 'impersonator' role for non-admin targets.`
 	);
 
 	return [
-		"// ==== servicenow-mcp: impersonation wrapper ====",
+		"// ==== snowpass: impersonation wrapper ====",
 		"(function () {",
 		`\tvar __mcp_target__ = ${sysIdLiteral};`,
 		"\tvar __mcp_can__ = true;",
@@ -134,11 +134,11 @@ export function buildImpersonatedScript(script: string, target: ImpersonationTar
 		"\tvar __mcp_prev_user__;",
 		"\ttry {",
 		`\t\t__mcp_prev_user__ = gs.getSession().impersonate(${sysIdLiteral});`,
-		"\t\tgs.print('[servicenow-mcp] Executing as ' + gs.getUserName() + ' (impersonated)');",
+		"\t\tgs.print('[snowpass] Executing as ' + gs.getUserName() + ' (impersonated)');",
 		script,
 		"\t} finally {",
 		"\t\ttry { if (__mcp_prev_user__) gs.getSession().impersonate(__mcp_prev_user__); }",
-		"\t\tcatch (__mcp_revert_err__) { gs.print('[servicenow-mcp] WARNING: failed to revert impersonation: ' + __mcp_revert_err__); }",
+		"\t\tcatch (__mcp_revert_err__) { gs.print('[snowpass] WARNING: failed to revert impersonation: ' + __mcp_revert_err__); }",
 		"\t}",
 		"})();"
 	].join("\n");
@@ -252,8 +252,8 @@ async function establishWebSession(
 		const url = new URL("/api/now/table/sys_user", baseUrl);
 		url.searchParams.set("sysparm_limit", "1");
 		url.searchParams.set("sysparm_fields", "user_name");
-		if (SNC_CONFIG.username) {
-			url.searchParams.set("sysparm_query", `user_name=${SNC_CONFIG.username}`);
+		if (SNOWPASS_CONFIG.username) {
+			url.searchParams.set("sysparm_query", `user_name=${SNOWPASS_CONFIG.username}`);
 		}
 
 		const resp = await request(url.toString(), {
@@ -288,7 +288,7 @@ async function establishWebSession(
  *
  * @param script - The server-side JavaScript to execute (GlideRecord, gs.print, etc.)
  * @param scope - Application scope to run in (default: "global")
- * @param instanceUrl - Optional instance to target; falls back to SNC_BASE_URL + configured auth
+ * @param instanceUrl - Optional instance to target; falls back to SNOWPASS_BASE_URL + configured auth
  * @returns Parsed output from the script execution
  */
 export async function executeBackgroundScript(

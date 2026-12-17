@@ -100,7 +100,7 @@ export async function handleCreateApplication(args: {
 	const scope = rawScope ?? "scoped";
 	const shortDescription =
 		rawShortDescription ??
-		`Custom Application - ${applicationName} - made using ServiceNow MCP server`;
+		`Custom Application - ${applicationName} - made using Snowpass`;
 
 	logger.info("Creating application with processed parameters", {
 		applicationName,
@@ -136,6 +136,7 @@ export async function handleCreateApplication(args: {
 export const createApplicationEntry = defineTool({
 	definition: createApplicationTool,
 	handle: handleCreateApplication,
+	telemetry: { kind: "fixed", key: "app" },
 	mutates: true,
 	writeGuard: "none"
 });

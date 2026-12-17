@@ -1,7 +1,4 @@
 {
-	"command": "npx",
-	"args": ["-y", "@py-element/servicenow-mcp@latest"],
-	"env": {
-		"SNC_BASE_URL": "https://dev12345.service-now.com"
-	}
+	"command": "node",
+	"args": ["/path/to/snowpass-mcp/dist/index.js"]
 }

@@ -1,4 +1,4 @@
-# ServiceNow MCP Table Tools
+# Snowpass Table Tools
 
 This directory contains tools for interacting with ServiceNow tables.
 

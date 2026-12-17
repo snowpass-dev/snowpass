@@ -47,5 +47,6 @@ export async function handleRemoveWidgetFromPage(args: {
 export const removeWidgetFromPageEntry = defineTool({
 	definition: removeWidgetFromPageTool,
 	handle: handleRemoveWidgetFromPage,
+	telemetry: { kind: "fixed", key: "widget_instance" },
 	mutates: true
 });

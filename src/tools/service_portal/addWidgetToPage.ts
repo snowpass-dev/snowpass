@@ -199,5 +199,6 @@ export async function handleAddWidgetToPage(args: {
 export const addWidgetToPageEntry = defineTool({
 	definition: addWidgetToPageTool,
 	handle: handleAddWidgetToPage,
+	telemetry: { kind: "fixed", key: "widget_instance" },
 	mutates: true
 });

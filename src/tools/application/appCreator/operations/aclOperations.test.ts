@@ -105,13 +105,13 @@ describe("resolveAclRoles", () => {
 				]
 			},
 			undefined,
-			"https://dev12345.service-now.com"
+			"https://acme.service-now.com"
 		);
 
 		expect(resolveRoleSysId).toHaveBeenCalledWith(
 			"explicit_role_sys_id",
 			undefined,
-			"https://dev12345.service-now.com"
+			"https://acme.service-now.com"
 		);
 		expect(result.accessControls[0].roleSysId).toBe("explicit_role_sys_id");
 	});
@@ -196,7 +196,7 @@ describe("handleAclAddition", () => {
 			waitForCompletion: false,
 			pollEveryMs: 2000,
 			timeoutMs: 120000,
-			instanceUrl: "https://dev12345.service-now.com"
+			instanceUrl: "https://acme.service-now.com"
 		} as any);
 
 		expect(performAppCreatorAction).toHaveBeenCalledWith({
@@ -209,7 +209,7 @@ describe("handleAclAddition", () => {
 			waitForCompletion: false,
 			pollEveryMs: 2000,
 			timeoutMs: 120000,
-			instanceUrl: "https://dev12345.service-now.com"
+			instanceUrl: "https://acme.service-now.com"
 		});
 		expect(result).toBe(aclResult);
 	});

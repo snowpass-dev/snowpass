@@ -1,50 +1,25 @@
-# servicenow-mcp with Docker Compose (unofficial; not affiliated with ServiceNow).
-#
-# Put credentials in a .env file next to this file (see .env.example); Compose itself reads it
-# for the ${...} values below (the server never reads a .env from its working directory). The
-# container has no browser, so use basic, token or OAuth auth.
-#
-#   stdio, for an MCP client that spawns the container:
-#     docker compose run --rm -T servicenow-mcp
-#   streamable HTTP on http://127.0.0.1:3000/mcp (needs SNC_MCP_HTTP_AUTH_TOKEN, 32+ characters):
-#     docker compose --profile http up -d servicenow-mcp-http
-
-x-servicenow-env: &servicenow-env
-    SNC_BASE_URL: ${SNC_BASE_URL:-}
-    SNC_AUTH_TYPE: ${SNC_AUTH_TYPE:-basic}
-    SNC_USER: ${SNC_USER:-}
-    SNC_PASS: ${SNC_PASS:-}
-    SNC_CLIENT_ID: ${SNC_CLIENT_ID:-}
-    SNC_CLIENT_SECRET: ${SNC_CLIENT_SECRET:-}
-    SNC_TOOLSETS: ${SNC_TOOLSETS:-all}
-    SNC_WRITE_ENABLED: ${SNC_WRITE_ENABLED:-true}
-    SNC_SCRIPTING_ENABLED: ${SNC_SCRIPTING_ENABLED:-true}
-    LOG_LEVEL: ${LOG_LEVEL:-info}
-
 services:
-    servicenow-mcp:
-        build: .
-        image: ghcr.io/yadav-prakhar/servicenow-mcp:latest
-        # stdio speaks JSON-RPC over stdin/stdout: keep stdin open, and no TTY (a TTY
-        # rewrites line endings and corrupts the protocol).
-        stdin_open: true
-        tty: false
-        environment:
-            <<: *servicenow-env
-            SNC_MCP_TRANSPORT: stdio
-
-    servicenow-mcp-http:
-        profiles: ["http"]
-        build: .
-        image: ghcr.io/yadav-prakhar/servicenow-mcp:latest
+    snowpass:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: snowpass # Specify the image name
+        container_name: snowpass
+        stdin_open: true # Keep STDIN open for stdio communication
+        tty: true # Allocate a pseudo-TTY
         restart: unless-stopped
-        ports:
-            # Published on loopback only. Put a TLS reverse proxy in front for remote use.
-            - "127.0.0.1:${SNC_MCP_HTTP_PORT:-3000}:3000"
+        # Note: You can use either method for environment variables:
+        # 1. Mount a .env file (lower priority) - will be used if env vars aren't set directly
+        # volumes:
+        #   - ./.env.docker.example:/app/.env:ro
+        # 2. Set environment variables directly (higher priority) - these override .env values
+        # A container cannot open a browser login window, so Docker deployments
+        # must use credentialed auth (basic/token/oauth), not the default
+        # browser-SSO mode.
         environment:
-            <<: *servicenow-env
-            SNC_MCP_TRANSPORT: http
-            SNC_MCP_HTTP_HOST: 0.0.0.0
-            SNC_MCP_HTTP_PORT: "3000"
-            # Required: the server refuses a non-loopback bind without it.
-            SNC_MCP_HTTP_AUTH_TOKEN: ${SNC_MCP_HTTP_AUTH_TOKEN:-}
+            - SNOWPASS_AUTH_TYPE=basic
+            - SNOWPASS_BASE_URL=https://your-instance.service-now.com
+            - SNOWPASS_USER=your_username
+            - SNOWPASS_PASS=your_password
+            - LOG_LEVEL=info
+            - DOTENV_SILENCE=true

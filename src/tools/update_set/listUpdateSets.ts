@@ -56,5 +56,6 @@ export async function handleListUpdateSets(args: {
 
 export const listUpdateSetsEntry = defineTool({
 	definition: listUpdateSetsTool,
-	handle: handleListUpdateSets
+	handle: handleListUpdateSets,
+	telemetry: { kind: "fixed", key: "update_set" }
 });

@@ -193,5 +193,6 @@ export async function handleUpdateTableRecord(args: {
 export const updateTableRecordEntry = defineTool({
 	definition: updateTableRecordTool,
 	handle: handleUpdateTableRecord,
+	telemetry: { kind: "table", arg: "table" },
 	mutates: true
 });

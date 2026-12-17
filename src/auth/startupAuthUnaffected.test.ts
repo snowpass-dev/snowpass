@@ -1,52 +1,66 @@
 /**
- * Startup-configured authentication (basic, token, OAuth) is deliberately outside
- * the schema-v3 credential lifecycle, and this suite is the evidence for that.
+ * Startup-configured authentication (basic, token, OAuth) is deliberately
+ * outside the origin-keyed credential lifecycle, and this suite is the
+ * evidence for that.
  *
- * The v2 lifecycle is about *origin-keyed companion credentials*: a generation per
- * instance origin, verification evidence recorded from named-instance actions, and
- * a bounded browser recovery. None of that applies to a provider configured at
- * startup, which has one fixed set of credentials for the whole process and
- * handles its own refresh. The spec made that boundary explicit (implementation
- * decision 26), so it is asserted here rather than left to assumption.
+ * The origin-keyed lifecycle is about *browser-captured sessions*: a
+ * generation per instance origin, verification evidence recorded from
+ * named-instance actions, and a bounded browser recovery. None of that
+ * applies to a provider configured at startup, which has one fixed set of
+ * credentials for the whole process and handles its own refresh.
  *
- * Provider internals are covered by each provider's own suite; what matters here
- * is only that the retry wrapper leaves them alone.
+ * Provider internals are covered by each provider's own suite; what matters
+ * here is only that the retry wrapper leaves them alone.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./AuthService.js", () => ({
+const cfg = vi.hoisted(() => ({
+	baseUrl: "https://startup.service-now.com",
+	auth: { type: "basic" as string }
+}));
+
+vi.mock("@config/index.js", () => ({ SNOWPASS_CONFIG: cfg }));
+
+vi.mock("@utils/index.js", () => ({
+	logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
+}));
+
+vi.mock("@auth/AuthService.js", () => ({
 	AuthService: {
 		getInstance: vi.fn()
 	}
 }));
 
-// The startup-configured default instance these requests go to.
-vi.mock("../config/index.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../config/index.js")>();
-	// Credentials make it a credential-configured default; without them it would be
-	// served by its browser session through the companion (see contextResolver).
+// The browser capture engine: any call here is the bug this suite exists to
+// catch — a startup-configured provider has no origin-keyed entry to capture.
+vi.mock("@auth/browserLogin.js", () => ({
+	captureInstanceSession: vi.fn(async () => {
+		throw new Error("the browser capture must not run for startup-configured auth");
+	}),
+	INTERACTIVE_CAPTURE_TIMEOUT_MS: 180_000
+}));
+
+// The metadata store: recording evidence for startup-configured requests
+// would invent a generation that does not exist.
+vi.mock("@auth/localCredentialStore.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./localCredentialStore.js")>();
 	return {
 		...actual,
-		SNC_CONFIG: {
-			...actual.SNC_CONFIG,
-			baseUrl: "https://startup.service-now.com",
-			username: "startup-user",
-			password: "startup-password"
-		}
+		recordVerification: vi.fn(() => {
+			throw new Error("no evidence may be recorded for startup-configured auth");
+		})
 	};
 });
 
-vi.mock("./openBrowser.js", () => ({ openInBrowser: vi.fn(async () => undefined) }));
-
-import { openInBrowser } from "./openBrowser.js";
-import { AuthService } from "./AuthService.js";
-import { AuthFactory, AuthType } from "./AuthFactory.js";
-import { withAuthRetry } from "./withAuthRetry.js";
-import type { IAuthProvider } from "./interfaces/IAuthProvider.js";
+import { captureInstanceSession } from "@auth/browserLogin.js";
+import { recordVerification } from "@auth/localCredentialStore.js";
+import { AuthService } from "@auth/AuthService.js";
+import { AuthFactory, AuthType } from "@auth/AuthFactory.js";
+import { withAuthRetry } from "@auth/withAuthRetry.js";
+import type { IAuthProvider } from "@auth/interfaces/IAuthProvider.js";
 
 const BASE_URL = "https://startup.service-now.com";
 const TYPES = [AuthType.BASIC, AuthType.TOKEN, AuthType.OAUTH];
-const mockExec = vi.mocked(openInBrowser);
 
 /**
  * A startup-configured provider as the retry wrapper sees it: one fixed set of
@@ -61,24 +75,23 @@ function stubProvider(type: AuthType): IAuthProvider {
 }
 
 function useProvider(type: AuthType): void {
+	cfg.auth.type = type;
 	vi.mocked(AuthService.getInstance).mockReturnValue(stubProvider(type) as never);
 }
 
+function makeResponse(statusCode: number) {
+	return {
+		statusCode,
+		body: { dump: vi.fn().mockResolvedValue(undefined) },
+		headers: {}
+	} as never;
+}
+
 describe("startup-configured authentication is outside the v2 credential lifecycle", () => {
-	const fetchMock = vi.fn();
-
 	beforeEach(() => {
-		// Any credential-store traffic is the bug this suite exists to catch: a
-		// startup-configured provider has no origin-keyed entry to read, write,
-		// or verify.
-		fetchMock.mockReset();
-		fetchMock.mockRejectedValue(new Error("credential store must not be contacted"));
-		vi.stubGlobal("fetch", fetchMock);
-		mockExec.mockReset();
-	});
-
-	afterEach(() => {
-		vi.unstubAllGlobals();
+		cfg.baseUrl = BASE_URL;
+		vi.mocked(captureInstanceSession).mockClear();
+		vi.mocked(recordVerification).mockClear();
 	});
 
 	it("still builds all three configured providers", () => {
@@ -99,57 +112,49 @@ describe("startup-configured authentication is outside the v2 credential lifecyc
 				type: AuthType.OAUTH,
 				baseUrl: BASE_URL,
 				clientId: "startup-client",
-				clientSecret: "startup-secret",
-				accessToken: "startup-access-token"
+				clientSecret: "startup-secret"
 			})
 		];
-
-		expect(providers.map((provider) => provider.getType())).toEqual(TYPES);
-		expect(fetchMock).not.toHaveBeenCalled();
+		expect(providers.map((p) => p.getType())).toEqual(TYPES);
 	});
 
-	it.each(TYPES)("routes a %s request without any credential-store traffic", async (type) => {
-		useProvider(type);
+	for (const type of TYPES) {
+		it(`routes a ${type} request without touching the capture store`, async () => {
+			useProvider(type);
+			const fn = vi.fn(async (ctx: { authHeaders: Record<string, string> }) => {
+				expect(ctx.authHeaders).toEqual({ Authorization: `stub-${type}` });
+				return makeResponse(200);
+			});
 
-		const request = vi.fn(async () => ({ statusCode: 200 }) as never);
-		const response = await withAuthRetry(undefined, request);
+			const response = await withAuthRetry(undefined, fn);
 
-		expect(response.statusCode).toBe(200);
-		expect(request).toHaveBeenCalledOnce();
-		expect(fetchMock).not.toHaveBeenCalled();
-		expect(mockExec).not.toHaveBeenCalled();
-	});
+			expect(response.statusCode).toBe(200);
+			expect(fn).toHaveBeenCalledOnce();
+			expect(captureInstanceSession).not.toHaveBeenCalled();
+			expect(recordVerification).not.toHaveBeenCalled();
+		});
 
-	it.each(TYPES)("does not retry a %s request that answers 401", async (type) => {
-		useProvider(type);
+		it(`does not retry a ${type} request that answers 401`, async () => {
+			useProvider(type);
+			const fn = vi.fn().mockResolvedValue(makeResponse(401));
 
-		const request = vi
-			.fn()
-			.mockResolvedValue({ statusCode: 401, body: { dump: async () => undefined } } as never);
+			const response = await withAuthRetry(undefined, fn);
 
-		// The provider owns its own refresh; the origin-keyed recovery must not
-		// engage, because there is no generation to record a rejection against.
-		const response = await withAuthRetry(undefined, request);
-
-		expect(response.statusCode).toBe(401);
-		expect(request).toHaveBeenCalledOnce();
-		expect(fetchMock).not.toHaveBeenCalled();
-		expect(mockExec).not.toHaveBeenCalled();
-	});
+			// The 401 is returned to the caller untouched: no re-resolve, no
+			// rejection record, no browser recovery, no second request.
+			expect(response.statusCode).toBe(401);
+			expect(fn).toHaveBeenCalledOnce();
+			expect(captureInstanceSession).not.toHaveBeenCalled();
+			expect(recordVerification).not.toHaveBeenCalled();
+		});
+	}
 
 	it("records no verification evidence for a startup-configured request", async () => {
-		useProvider(AuthType.TOKEN);
+		useProvider(AuthType.BASIC);
+		const fn = vi.fn().mockResolvedValue(makeResponse(200));
 
-		await withAuthRetry(undefined, vi.fn(async () => ({ statusCode: 200 }) as never));
+		await withAuthRetry(undefined, fn);
 
-		expect(fetchMock).not.toHaveBeenCalled();
-	});
-
-	it("still refuses to build a browser provider from configuration", () => {
-		// The origin-keyed companion path is not a configurable auth type, so it
-		// cannot be confused with a startup-configured one.
-		expect(() =>
-			AuthFactory.createAuthProvider({ type: "browser" as AuthType, baseUrl: BASE_URL })
-		).toThrow();
+		expect(recordVerification).not.toHaveBeenCalled();
 	});
 });

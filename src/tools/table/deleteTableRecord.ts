@@ -130,11 +130,13 @@ export async function handleDeleteTableRecords(args: {
 export const deleteTableRecordEntry = defineTool({
 	definition: deleteTableRecordTool,
 	handle: handleDeleteTableRecord,
+	telemetry: { kind: "table", arg: "table" },
 	mutates: true
 });
 
 export const deleteTableRecordsEntry = defineTool({
 	definition: deleteTableRecordsTool,
 	handle: handleDeleteTableRecords,
+	telemetry: { kind: "table", arg: "table" },
 	mutates: true
 });

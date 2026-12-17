@@ -123,5 +123,6 @@ export async function handleGetSpWidgets(args: {
 
 export const getSpWidgetsEntry = defineTool({
 	definition: getSpWidgetsTool,
-	handle: handleGetSpWidgets
+	handle: handleGetSpWidgets,
+	telemetry: { kind: "fixed", key: "widget" }
 });

@@ -17,7 +17,7 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -27,7 +27,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -56,7 +56,7 @@ const ENRICHED_ROW = {
 	name: "John Doe",
 	email: "john.doe@example.com",
 	department: { display_value: "Engineering", value: "dept1" },
-	manager: {
+	u_mgmt_level1: {
 		display_value: "Big Boss",
 		link: `${DEFAULT_INSTANCE}/sys_user?sys_id=beef01`
 	}
@@ -142,8 +142,7 @@ describe("get_me tool", () => {
 
 			const result = await handleGetMe();
 
-			// current_user, sys_user enrichment, then the manager-chain lookup.
-			expect(request).toHaveBeenCalledTimes(3);
+			expect(request).toHaveBeenCalledTimes(2);
 			expect(new URL(callUrl(0)).pathname).toBe("/api/now/ui/user/current_user");
 
 			const enrichment = new URL(callUrl(1));
@@ -151,11 +150,8 @@ describe("get_me tool", () => {
 			expect(enrichment.searchParams.get("sysparm_query")).toBe("sys_id=abc123");
 			expect(enrichment.searchParams.get("sysparm_display_value")).toBe("true");
 			expect(enrichment.searchParams.get("sysparm_limit")).toBe("1");
-			// The chain walk starts from the standard manager field.
-			expect(enrichment.searchParams.get("sysparm_fields")).toContain("manager");
-			const lookup = new URL(callUrl(2));
-			expect(lookup.pathname).toBe("/api/now/table/sys_user");
-			expect(lookup.searchParams.get("sysparm_query")).toBe("sys_idINbeef01");
+			// Management chain fields requested by default.
+			expect(enrichment.searchParams.get("sysparm_fields")).toContain("u_mgmt_level1");
 
 			const payload = JSON.parse(result.content[0].text);
 			expect(payload.user_sys_id).toBe("abc123");
@@ -163,8 +159,8 @@ describe("get_me tool", () => {
 			expect(payload.management_chain).toEqual([
 				{ level: 1, name: "Big Boss", sys_id: "beef01" }
 			]);
-			// The requested manager field stays in the response.
-			expect(payload.manager).toEqual(ENRICHED_ROW.manager);
+			// Raw mgmt fields are stripped from the response.
+			expect(payload.u_mgmt_level1).toBeUndefined();
 		});
 
 		it("falls back to the startup-configured instance when instanceUrl is omitted", async () => {
@@ -180,20 +176,20 @@ describe("get_me tool", () => {
 	});
 
 	describe("handleGetMe - include_management_chain off", () => {
-		it("skips the manager walk and leaves the record untouched when disabled", async () => {
+		it("omits management chain fields and keeps raw mgmt fields when disabled", async () => {
 			(request as Mock).mockImplementation(
 				mockIdentityInstance({ currentUser: CURRENT_USER, userRows: [ENRICHED_ROW] })
 			);
 
 			const result = await handleGetMe({ include_management_chain: false });
 
-			// current_user and enrichment only; no manager-chain lookup.
-			expect(request).toHaveBeenCalledTimes(2);
+			const enrichment = new URL(callUrl(1));
+			expect(enrichment.searchParams.get("sysparm_fields")).not.toContain("u_mgmt_level1");
 
 			const payload = JSON.parse(result.content[0].text);
 			expect(payload.name).toBe("John Doe");
 			expect(payload.management_chain).toBeUndefined();
-			expect(payload.manager).toEqual(ENRICHED_ROW.manager);
+			expect(payload.u_mgmt_level1).toEqual(ENRICHED_ROW.u_mgmt_level1);
 		});
 	});
 

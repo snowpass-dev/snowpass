@@ -4,7 +4,7 @@ import { createServer } from "../../src/server/index.js";
 
 const dispatcher = new MockAgent();
 dispatcher.disableNetConnect();
-const origin = new URL(process.env.SNC_BASE_URL || "http://127.0.0.1:1");
+const origin = new URL(process.env.SNOWPASS_BASE_URL || "http://127.0.0.1:1");
 if (origin.hostname !== "127.0.0.1") {
 	throw new Error("The stdio fixture only permits loopback ServiceNow requests");
 }

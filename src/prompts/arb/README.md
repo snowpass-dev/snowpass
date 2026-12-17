@@ -1,8 +1,8 @@
-# Table Relationship Diagram Generator
+# Architecture Review Board (ARB) Document Generator
 
 ## Overview
 
-The Table Relationship Diagram Generator is a powerful prompt designed to help visualize and document relationships between ServiceNow tables. It's particularly useful for architecture reviews, system documentation, and understanding complex data models within ServiceNow instances.
+The ARB Document Generator is a powerful prompt designed to help visualize and document relationships between ServiceNow tables. It's particularly useful for architecture reviews, system documentation, and understanding complex data models within ServiceNow instances.
 
 ## Key Features
 
@@ -53,7 +53,7 @@ const response = await client.prompts.get({
 For clients that don't support MCP prompts directly, access the prompt content via the resource:
 
 ```
-prompt://servicenow-mcp/arb/doc_generator
+prompt://snowpass/arb/doc_generator
 ```
 
 ## Output Format
@@ -82,7 +82,7 @@ erDiagram
 
 ## Dependencies
 
-- ServiceNow MCP Server with table access permissions
+- Snowpass with table access permissions
 - MCP client that supports prompts or resources
 - Modern web browser for viewing generated diagrams
 

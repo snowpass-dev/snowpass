@@ -11,7 +11,7 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -21,7 +21,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -172,13 +172,13 @@ describe("tableGet", () => {
 			);
 		});
 
-		it("should report a hibernated instance's HTML 302 as non_json_response", async () => {
+		it("should report a hibernated instance's HTML 302 as non_json_response (#176)", async () => {
 			const response = createMockResponse({
 				statusCode: 302,
 				headers: {
 					"content-type": "text/html",
 					location:
-						"https://hibernation.example.com/instance_not_available"
+						"https://hibernate.example.com/api/snc/iron_dome_hibernate_api/instance_not_available"
 				}
 			});
 			response.body.json.mockRejectedValue(

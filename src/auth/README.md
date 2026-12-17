@@ -1,126 +1,125 @@
-# ServiceNow MCP Authentication
+# Snowpass Authentication
 
-This directory contains the authentication implementation for the ServiceNow MCP project. The authentication system is designed to be modular and support multiple authentication methods:
+This directory implements the server's authentication. Four auth types are supported:
 
-- Basic Authentication (username/password)
-- Token-based Authentication
-- OAuth Authentication
-- Browser-captured instance credentials, served by the companion of the MCP Connector for ServiceNow browser extension
+- **Browser (default)** — a real browser SSO login; zero configuration
+- **Basic** — username/password (`SNOWPASS_USER` / `SNOWPASS_PASS`)
+- **Token** — token auth with auto-refresh (username/password bootstrap)
+- **OAuth** — OAuth 2.0 (`SNOWPASS_CLIENT_ID` / `SNOWPASS_CLIENT_SECRET`)
 
-## Authentication Methods
+Basic/token/OAuth are classic provider classes behind `AuthFactory` / `AuthService`
+(singleton; supplies headers for calls without `instanceUrl` when one of those types is
+configured). The rest of this document describes the browser path, which is the default
+and the interesting one.
 
-### Basic Authentication
+## Browser-SSO authentication
 
-Basic authentication uses a username and password to authenticate with ServiceNow. This is the simplest authentication method but less secure than token-based or OAuth authentication.
+### Capture engine — [browserLogin.ts](browserLogin.ts)
 
-### Token-based Authentication
+playwright-core drives a Chrome/Edge/Chromium with a **persistent profile**
+(`~/.snowpass/browser-profile`, override with `SNOWPASS_BROWSER_PROFILE_DIR` /
+`SNOWPASS_STATE_DIR`). Two modes:
 
-Token-based authentication uses a token obtained from ServiceNow to authenticate API requests. The token is obtained using a username and password and has an expiration time.
+- **Silent** (`interactive: false`) — headless page load of the instance. If the
+  profile still holds a live session (instance or IdP side), the instance logs the
+  browser straight in and the capture returns with no window. Returns `null` when a
+  human login would be needed.
+- **Interactive** (`interactive: true`) — a visible window on the instance's login
+  page. Whatever login the instance is configured for works (SAML/SSO, MFA, local
+  form). The engine polls the window's pages until a logged-in page appears.
 
-### OAuth Authentication
+A capture reads the two identity headers ServiceNow's own UI uses for REST:
+`Cookie` (session cookies for the origin) and `X-UserToken` (the page's `g_ck`).
+Possession of a `g_ck` alone is not proof of a session — login/guest pages have one
+too — so the engine validates it with an in-page REST probe (anything but 401 counts
+as authenticated). Captures are serialized: one persistent profile, one browser.
 
-OAuth authentication uses the OAuth 2.0 protocol to authenticate with ServiceNow. This is the most secure authentication method and supports refresh tokens.
+Browser resolution order: `SNOWPASS_BROWSER_PATH` → `SNOWPASS_BROWSER_CHANNEL` → Chrome → Edge →
+playwright's downloaded Chromium (`npx playwright-core install chromium`).
 
-The OAuth implementation supports two flows:
+### Store — [localCredentialStore.ts](localCredentialStore.ts)
 
-1. **Refresh Token Flow**: If a refresh token is provided, it will be used to obtain new access tokens when needed.
-2. **Password Grant Flow**: If no refresh token is provided but username and password are available, the system will automatically obtain both access and refresh tokens using the password grant type.
+- **Secrets live in process memory only** and die with the server. The durable login
+  is the browser profile itself; a restart re-derives the secret with a silent capture.
+- **Safe metadata persists** atomically in `~/.snowpass/instances.json`: origins,
+  capture times, accepted/rejected verification evidence, tombstones — never a secret.
+- Every capture mints an opaque **generation ID**. Retry logic compares generations,
+  never secret values. Verification writes are conditional on the generation, so a
+  credential captured while a retry was in flight is never clobbered by that retry's
+  verdict.
 
-### Browser-Captured Instance Credentials
+### Credential service — [instanceCredentials.ts](instanceCredentials.ts)
 
-The MCP Connector for ServiceNow browser extension captures session credentials from instances you are logged into, and its local companion serves them to this server. The `instance` toolset and every `instanceUrl` argument use them.
+The single credential service; everything is keyed by instance origin.
 
-**Requirements:**
-- The MCP Connector for ServiceNow browser extension must be installed
-- Its companion must be running (default port: 9999, `SNC_COMPANION_PORT`)
-- You must authenticate at least once per instance through the browser
+- **Peeks never launch a browser**: `listStoredInstances`, `peekStoredInstanceStatus`,
+  `peekInstanceCredentials`. Status and discovery tools use only these.
+- **Action paths may**: `resolveInstanceContext` (silent capture first, then the
+  interactive window), `reauthenticateRejectedInstance` (401 recovery),
+  `reauthenticateInstanceInteractively` (the `reauthenticate_instance` tool — always
+  opens the window, clears tombstones, lets the user switch accounts).
+- A **rejection tombstone** is surfaced as `credential_tombstone`, never silently
+  re-captured: recovering from a refusal is a deliberate act.
+- Concurrent resolves for one origin join a single capture flow; a resolved entry is
+  cached in memory with a 5-minute freshness marker.
 
-### Instance Credentials
+Contexts carry identity-only headers (`Cookie`, `X-UserToken`); every request declares
+its own `Accept`/`Content-Type`, so a credential can never rewrite a request's media
+type.
 
-All reads of the companion credential store go through [instanceCredentials.ts](instanceCredentials.ts), the sole reader. Entries are keyed by origin, captured by the "Connect to servicenow-mcp" button or the `/snmcp_capture` page (`CAPTURE_PATH` in [capturePath.ts](capturePath.ts)), read by generic tools, and acted on through `withAuthRetry(instanceUrl, fn)` → `resolveInstanceContext`.
+### Per-call resolution — [contextResolver.ts](contextResolver.ts)
 
-- **Secret read** — `/mcp/credentials/instance?instanceUrl=<origin>`.
-- **Peek-only lookups** — `peekInstanceCredentials(instanceUrl)` inspects one origin's stored entry without opening a browser, polling, or writing the cache. `listStoredInstances()` makes exactly one schema-v3 bulk request to `/mcp/credentials/instances`, strictly validates the safe metadata envelope, and returns only stored origins with `credentialPresent` plus optional `lastVerification`. `peekStoredInstanceStatus(instanceUrl)` is the single-origin form: it makes that same one bulk request and filters it in memory, returning `null` when the origin is not in the store.
-- **Tool contract** — `list_instances` uses `listStoredInstances()` for both unfiltered and origin-filtered calls and reports `instances`. The bulk request is `GET /mcp/credentials/instances?include=lastCapturedAt`; every parsed item carries `lastCapturedAt` (`null` when an older companion ignores the query).
-- **User-initiated re-authentication** — `reauthenticate_instance` snapshots the bulk metadata, opens the capture page, then polls that same metadata with `awaitRecapture` ([credentialRecapture.ts](credentialRecapture.ts)) until `captureObserved` sees a new capture: `lastCapturedAt` moving forward, the entry appearing or leaving a tombstone, or evidence resetting to `null`. No secret is read, so the tool never reaches the action path. Filtering happens in memory; no per-instance fallback exists. Unreachable, malformed, or unsupported stores return explicit errors.
-- **Action path** — `resolveInstanceContext(instanceUrl)` returns cached or freshly read credentials and may trigger the browser-auth flow when none exist. Only action tools go through it.
-- **Recovery** — `withAuthRetry` runs one bounded 401 recovery. Step 1 after a 401 is read-only, so an action opens at most one browser tab.
+- Tool call **with `instanceUrl`** → the origin-keyed store (above).
+- **Without `instanceUrl`**, startup type `browser` → `SNOWPASS_BASE_URL` through the same
+  store (zero-credential installs work end to end); no `SNOWPASS_BASE_URL` → a guidance
+  error telling the caller to pass `instanceUrl`.
+- **Without `instanceUrl`**, startup type basic/token/oauth → `AuthService` headers
+  (those providers refresh themselves; no recovery wrapper).
 
-### Resolution and 401 recovery in detail
+### Bounded 401 recovery — [withAuthRetry.ts](withAuthRetry.ts)
 
-**Resolution flow (no creds yet):**
-1. `resolveContext(instanceUrl)` in [contextResolver.ts](contextResolver.ts) delegates to `resolveInstanceContext` in [instanceCredentials.ts](instanceCredentials.ts).
-2. `instanceCredentials.ts` — the single instance-credentials service that owns ALL credential reads — calls `GET http://localhost:<SNC_COMPANION_PORT>/mcp/credentials/instance?instanceUrl=<origin>`.
-3. If there are still no credentials, opens `${instanceUrl}/login.do?sysparm_url=/snmcp_capture` in the browser and polls every 2s up to 60s. (We use `/login.do?sysparm_url=...` — not `/snmcp_capture` directly — because ServiceNow's SAML `RelayState` is unreliable; `sysparm_url` is stored server-side and survives the SSO round-trip.)
-4. Concurrent calls for the same instance share one browser tab via `pendingAuthFlows`.
-5. A 5-minute positive cache per URL prevents redundant fetches.
-6. Defensive: if the companion returns creds keyed by a different origin than requested, throws "Credential isolation violation".
+On a 401 from a store-backed request, the wrapper picks ONE recovery path and stops:
 
-**Peek-only lookups:** `peekInstanceCredentials(instanceUrl)` reads one stored origin but NEVER opens the browser, polls, or writes the cache. `listStoredInstances()` makes exactly one strict schema-v3 bulk request; `peekStoredInstanceStatus(instanceUrl)` reuses that same single bulk request and filters it in memory to one origin (returning `null` when the store does not hold it). `list_instances`, `get_instance_info`, and `search_instance_apps` all read status this way and never fall back to per-instance fan-out. `get_instance_info` / `search_instance_apps` run their peek BEFORE their table calls and act on four distinct states — missing origin and rejection tombstone answer with a `hint` and no instance contact, while present-unverified and present-verified generations proceed through the action path. Only action tools may call `resolveInstanceContext`, which can trigger the browser-auth flow.
+1. **Silent re-capture.** Drop the held entry, run one headless capture. A *different*
+   generation → retry once, no rejection recorded.
+2. **Rejection + one interactive login.** The same generation (or a failed silent
+   capture) means the instance refused the credentials we used. Record the rejection —
+   this write is mandatory; a failure (other than "entry already gone") aborts recovery
+   so a refused generation is never reused — then run the interactive login exactly
+   once and retry.
 
-**401 auto-retry flow ([withAuthRetry.ts](withAuthRetry.ts)):**
-On a 401 from any service request, the wrapper drains the response body and then does a two-phase recovery before surfacing the error:
-
-1. **Newer generation**: drop the in-memory cache for that instance and re-resolve. If the local server now reports a *different* opaque generation ID (the user clicked the "Connect to servicenow-mcp" button or the extension auto-synced after session expiry), retry once with it — no rejection record, no browser tab. Generations are compared by ID, never by secret value.
-2. **Rejected generation**: the same generation ID (or a re-resolve that failed) means the instance refused the credentials we just used. `recordCredentialVerification(origin, generationId, 401)` records that rejection through the companion, which clears the secrets and leaves a rejection tombstone. This write is **not** best effort — it is the only thing that prevents the refused generation from being reused, so a failed write fails the action instead of claiming the credentials were removed. Recovery then continues through `reauthenticateRejectedInstance(instanceUrl, generationId)`, which uses an already-stored newer generation when there is one, and otherwise runs the browser-auth flow above exactly once. The retry uses the new generation and records accepted evidence on a 2xx.
-
-3. **Refused retry (terminal)**: if the one retry is itself answered with 401, the wrapper drains that body, records the rejection for the retried generation through the same conditional `recordCredentialVerification` call, and throws `CredentialRejectedError` (`code: "credential_rejected"`). No second browser flow opens, and the message tells the caller to inspect `list_instances` rather than repeat the action. The error's `refusal` classes the 401 by where the retried generation came from: `stale` (it was already in the store, so it may have expired too; the message says to re-authenticate) or `fresh_capture` (the context carries `capturedByBrowser`, set only when `reauthenticateRejectedInstance` ran the browser flow). Seconds-old credentials are not stale, so a `fresh_capture` refusal most likely means the instance refuses browser-session credentials for these requests; the message says another login is unlikely to help unless the capture was incomplete and names the way out (the instance administrator, or basic/token/OAuth via the startup instance). A credential belonging to another instance is not a class: the store is keyed by origin. The store applies the write conditionally, so a generation superseded while the retry was in flight is left alone; a failure to persist the rejection propagates instead of claiming the credentials were invalidated.
-
-Nothing is deleted on a 401: a tombstone keeps the last observed rejection visible to `list_instances`. A tombstone is *recoverable* for the action path but is still not treated as a missing origin — a plain `resolveInstanceContext` on a tombstone surfaces the structured `credential_tombstone` error rather than opening another browser tab.
-
-The wrapper retries at most once and opens at most one browser tab: step 1 is a read-only re-read (`refreshInstanceContext`), so only step 2's re-authentication can open one. A rejection write answered `not_found` (the entry is already gone) counts as done, since nothing is left to reuse. AuthService fallback path (when `instanceUrl` is undefined) skips retry entirely — those auth providers handle their own refresh.
+A 401 on the retry is terminal: the rejection is recorded and
+`CredentialRejectedError` (`credential_rejected`) is thrown, classed `stale` (the retry
+used an already-stored generation) or `fresh_capture` (the retry used the login that
+just completed — the instance most likely refuses browser-session credentials for that
+API; the message points at basic/token/OAuth as the startup instance instead). At most
+one retry and one login window per action. Nothing is deleted: the tombstone keeps the
+refusal visible to `list_instances`. Successful (2xx) requests record accepted
+evidence, best effort.
 
 ## Configuration
 
-Authentication is configured in the `.env` file or through environment variables:
+```bash
+# Default: nothing. SNOWPASS_AUTH_TYPE=browser needs zero env vars.
 
-```
-# Base URL for ServiceNow instance
-SNC_BASE_URL=https://your-instance.service-now.com
+# Optional startup instance for calls without instanceUrl
+SNOWPASS_BASE_URL=https://your-instance.service-now.com
 
-# Authentication type: 'basic', 'token', or 'oauth'
-SNC_AUTH_TYPE=basic
+# Credentialed modes (opt-in)
+SNOWPASS_AUTH_TYPE=basic|token|oauth
+SNOWPASS_USER=... SNOWPASS_PASS=...                      # basic, token
+SNOWPASS_CLIENT_ID=... SNOWPASS_CLIENT_SECRET=...        # oauth
 
-# Basic and Token Auth credentials
-# Also used for OAuth password grant if no refresh token is available
-SNC_USER=your-username
-SNC_PASS=your-password
-
-# OAuth credentials
-SNC_CLIENT_ID=your-client-id
-SNC_CLIENT_SECRET=your-client-secret
-
-# Token storage (for token and OAuth auth)
-# For OAuth, if SNC_REFRESH_TOKEN is not provided but SNC_USER and SNC_PASS are,
-# tokens will be automatically obtained using password grant
-SNC_ACCESS_TOKEN=your-access-token
-SNC_REFRESH_TOKEN=your-refresh-token
-
-# Port of the companion for the MCP Connector for ServiceNow browser extension (default: 9999)
-SNC_COMPANION_PORT=9999
+# Browser capture tuning
+SNOWPASS_STATE_DIR=~/.snowpass
+SNOWPASS_BROWSER_PROFILE_DIR=~/.snowpass/browser-profile
+SNOWPASS_BROWSER_CHANNEL=chrome
+SNOWPASS_BROWSER_PATH=/path/to/chromium
 ```
 
-## Usage
+## Testing conventions
 
-The authentication system is used automatically by the ServiceNow API services. You don't need to manually handle authentication in most cases.
-
-If you need to get authentication headers for a custom API request, you can use the `AuthService`:
-
-```typescript
-import { AuthService } from '../auth/index.js';
-
-// Get authentication headers
-const authService = AuthService.getInstance();
-const authHeaders = await authService.getAuthHeaders();
-
-// Use the headers in your API request
-const response = await request(url, {
-  headers: {
-    ...authHeaders,
-    Accept: 'application/json',
-    'Content-Type': 'application/json'
-  }
-});
-```
-
-Credential headers are identity only (`Cookie`, `X-UserToken`); every request declares its own `Accept`/`Content-Type`.
+Never launch a real browser in tests: mock `@auth/browserLogin.js`
+(`captureInstanceSession`), point `SNOWPASS_STATE_DIR` at a per-test temp dir, and reset
+with `resetMetadataCache()` + `clearInstanceCredentialsCache()`. See
+[instanceCredentials.test.ts](instanceCredentials.test.ts) for the canonical pattern.

@@ -1,34 +1,36 @@
 /**
  * Resolves a per-call request context (base URL + auth headers).
  *
- * - When `instanceUrl` is provided, looks up credentials in the companion's
- *   credential store via `resolveInstanceContext`.
- * - When `instanceUrl` is omitted, falls back to the startup-configured
- *   `SNC_BASE_URL` + `AuthService` singleton. SNC_BASE_URL without credentials
- *   is a browser-session default: it resolves through the companion exactly
- *   like a call that named it. Without SNC_BASE_URL there is no default
- *   instance and the call fails with NoDefaultInstanceError, which tells the
- *   user to pass instanceUrl or configure one.
+ * - When `instanceUrl` is provided, credentials come from the origin-keyed
+ *   store via `resolveInstanceContext` (browser-SSO capture).
+ * - When `instanceUrl` is omitted and the startup auth type is `browser`
+ *   (the default), the configured `SNOWPASS_BASE_URL` goes through the same
+ *   origin-keyed path — so a zero-credential install works end to end.
+ * - When `instanceUrl` is omitted and the startup auth type is basic, token
+ *   or oauth, the `AuthService` singleton supplies the headers (existing
+ *   behavior for users who explicitly configured credentials).
  */
-import { SNC_CONFIG } from "../config/index.js";
-import { browserSessionDefaultInstance } from "../config/env.js";
-import { NoDefaultInstanceError } from "./noDefaultInstance.js";
-
-export { NoDefaultInstanceError } from "./noDefaultInstance.js";
+import { SNOWPASS_CONFIG } from "../config/index.js";
 import { AuthService } from "./AuthService.js";
-import { InstanceContext, resolveInstanceContext } from "./instanceCredentials.js";
+import {
+	InstanceContext,
+	missingInstanceGuidance,
+	resolveInstanceContext
+} from "./instanceCredentials.js";
 
 export async function resolveContext(instanceUrl?: string): Promise<InstanceContext> {
 	if (instanceUrl) {
 		return resolveInstanceContext(instanceUrl);
 	}
-	const baseUrl = SNC_CONFIG.baseUrl;
-	if (!baseUrl) throw new NoDefaultInstanceError();
-	const browserDefault = browserSessionDefaultInstance(SNC_CONFIG);
-	if (browserDefault) return resolveInstanceContext(browserDefault);
+	if (SNOWPASS_CONFIG.auth.type === "browser") {
+		if (!SNOWPASS_CONFIG.baseUrl) {
+			throw new Error(missingInstanceGuidance());
+		}
+		return resolveInstanceContext(SNOWPASS_CONFIG.baseUrl);
+	}
 	const authHeaders = await AuthService.getInstance().getAuthHeaders();
 	return {
-		baseUrl,
+		baseUrl: SNOWPASS_CONFIG.baseUrl,
 		authHeaders
 	};
 }

@@ -3,34 +3,20 @@ import { logger } from "@utils/index.js";
 import { getErrorMessage } from "@utils/error.js";
 import { createToolResponse } from "@utils/toolHelpers.js";
 import { isSafeBrowserOrigin } from "@utils/browserUrl.js";
-import { openInBrowser } from "@auth/openBrowser.js";
-import { registerCaptureIntent } from "@auth/companionClient.js";
-import {
-	CAPTURE_PATH,
-	clearCachedInstanceCredentials,
-	listStoredInstances,
-	loginRedirectUrl,
-	originOf
-} from "@auth/instanceCredentials.js";
-import {
-	RECAPTURE_WAIT_MS,
-	awaitRecapture,
-	type RecaptureOutcome
-} from "@auth/credentialRecapture.js";
+import { originOf, reauthenticateInstanceInteractively } from "@auth/instanceCredentials.js";
 import { defineTool } from "../../toolsets/types.js";
 
 export const reauthenticateInstanceTool: Tool = {
 	name: "reauthenticate_instance",
 	title: "Re-authenticate ServiceNow Instance",
 	description:
-		"Re-authenticates servicenow-mcp to ONE named ServiceNow instance on demand — use it when the user asks " +
-		"to reauthenticate, reconnect, log in again, or refresh credentials for a specific instance. Opens the " +
-		`instance's login page (which returns to the ${CAPTURE_PATH} capture page after SSO) in the ` +
-		"browser, waits up to 45 seconds for the MCP Connector for ServiceNow browser extension to store a capture, and reports whether " +
-		"it arrived and whether the credentials changed (credentialsChanged: false means the same browser " +
-		"session was re-captured, which will not fix a session the instance refuses). Works whether the " +
-		"instance has stored credentials, rejected ones, or none yet. A 'reauthenticated' result means a " +
-		"credential was stored, not that the instance accepts it — call get_instance_info for a live check.",
+		"Re-authenticates Snowpass to ONE named ServiceNow instance on demand — use it when the user asks " +
+		"to reauthenticate, reconnect, log in again, switch accounts, or refresh credentials for a specific " +
+		"instance, or after a credential_tombstone / credential_rejected error. Opens a browser login window on " +
+		"the instance (any SSO/SAML/MFA flow the instance is configured for works), waits for the login to " +
+		"complete, and stores the captured session. Works whether the instance has stored credentials, rejected " +
+		"ones, or none yet. A success means a credential was stored, not that every API accepts it — call " +
+		"get_instance_info for a live check.",
 	inputSchema: {
 		type: "object",
 		properties: {
@@ -39,37 +25,12 @@ export const reauthenticateInstanceTool: Tool = {
 				format: "uri",
 				pattern: "^https?://[^/?#]+/?$",
 				description:
-					"Origin URL of the ServiceNow instance to re-authenticate (e.g., 'https://your-instance.service-now.com'). Required."
+					"Origin URL of the ServiceNow instance to re-authenticate (e.g., 'https://myinstance.service-now.com'). Required."
 			}
 		},
 		required: ["instanceUrl"]
 	}
 };
-
-function describe(origin: string, outcome: RecaptureOutcome): string {
-	const verify = `Call get_instance_info with this instanceUrl to confirm the instance accepts them.`;
-	if (outcome.captured) {
-		if (outcome.credentialsChanged === false) {
-			return (
-				`The extension re-captured the same credentials for ${origin} (the browser session did not ` +
-				`change). If calls to it still fail, log out of ${origin} in the browser, then run ` +
-				`reauthenticate_instance again. ${verify}`
-			);
-		}
-		return `Credentials for ${origin} were stored. ${verify}`;
-	}
-	const limited =
-		outcome.entry && outcome.entry.lastCapturedAt === null
-			? ` This companion version does not report capture times, so a re-capture of unchanged ` +
-				`credentials cannot be seen: call get_instance_info to check whether the connection works.`
-			: ``;
-	return (
-		`No capture for ${origin} arrived within ${RECAPTURE_WAIT_MS / 1000}s. If the login tab is still ` +
-		`open, finish SSO there and call reauthenticate_instance again, or click "Connect to servicenow-mcp" ` +
-		`in the MCP Connector for ServiceNow browser extension on that instance. If the page opened and closed ` +
-		`without a capture, check that the companion is running.${limited}`
-	);
-}
 
 export async function handleReauthenticateInstance(args: { instanceUrl?: string }) {
 	try {
@@ -77,34 +38,18 @@ export async function handleReauthenticateInstance(args: { instanceUrl?: string 
 		if (!args?.instanceUrl || !origin || !isSafeBrowserOrigin(origin)) {
 			return createToolResponse(null, `Invalid instanceUrl: "${args?.instanceUrl ?? ""}"`);
 		}
-		const target = { instanceUrl: origin };
 
-		// Read before opening anything: this is what the capture is compared
-		// against, and a store that cannot be read could never receive one.
-		const before = await listStoredInstances();
-
-		const url = loginRedirectUrl(origin, CAPTURE_PATH);
-		// Lets the extension capture this origin without asking (never throws).
-		await registerCaptureIntent(origin, { timeoutMs: 5000 });
-		await openInBrowser(url);
-		logger.info("Opened instance capture page for re-authentication", {
-			instanceUrl: origin,
-			url
-		});
-
-		const [outcome] = await awaitRecapture([target], before);
-		if (outcome.captured) {
-			// The next action must read the new generation, not a cached one.
-			clearCachedInstanceCredentials(origin);
-		}
+		logger.info("Opening interactive login for re-authentication", { instanceUrl: origin });
+		const summary = await reauthenticateInstanceInteractively(origin);
 
 		return createToolResponse({
-			success: outcome.captured,
+			success: true,
 			instanceUrl: origin,
-			status: outcome.captured ? "reauthenticated" : "not_observed",
-			credentialsChanged: outcome.credentialsChanged,
-			lastCapturedAt: outcome.entry?.lastCapturedAt ?? null,
-			message: describe(origin, outcome)
+			status: "reauthenticated",
+			lastCapturedAt: summary.lastCapturedAt,
+			message:
+				`Credentials for ${origin} were captured from the completed browser login. ` +
+				`Call get_instance_info with this instanceUrl to confirm the instance accepts them.`
 		});
 	} catch (error) {
 		logger.error("Failed to re-authenticate instance", { error });
@@ -114,5 +59,6 @@ export async function handleReauthenticateInstance(args: { instanceUrl?: string 
 
 export const reauthenticateInstanceEntry = defineTool({
 	definition: reauthenticateInstanceTool,
-	handle: handleReauthenticateInstance
+	handle: handleReauthenticateInstance,
+	telemetry: { kind: "fixed", key: "auth" }
 });

@@ -150,5 +150,6 @@ export async function handleGetAttachmentMetadata(args: {
 
 export const getAttachmentMetadataEntry = defineTool({
 	definition: getAttachmentMetadataTool,
-	handle: handleGetAttachmentMetadata
+	handle: handleGetAttachmentMetadata,
+	telemetry: { kind: "table", arg: "tableName" }
 });

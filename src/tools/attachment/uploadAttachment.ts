@@ -154,6 +154,7 @@ export async function handleUploadAttachment(args: {
 export const uploadAttachmentEntry = defineTool({
 	definition: uploadAttachmentTool,
 	handle: handleUploadAttachment,
+	telemetry: { kind: "table", arg: "tableName" },
 	mutates: true,
 	writeGuard: "none"
 });

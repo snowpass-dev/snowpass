@@ -8,7 +8,7 @@ import { convert } from "html-to-text";
  * Common error handler for ServiceNow API requests
  * @param error - Error object
  * @param entityType - Type of entity (e.g., 'story', 'defect', 'epic', 'scrum task')
- * @param instance - ServiceNow instance label used in log context (e.g., 'dev12345')
+ * @param instance - ServiceNow instance name
  * @param context - Additional context for logging
  * @returns Error response object
  */
@@ -80,7 +80,14 @@ export function createToolResponse(data: any, error?: string) {
  */
 export function resolveHtmlData(data: any): any {
 	// Rich text fields
-	const richTextFields = ["acceptance_criteria", "short_description", "description"];
+	const richTextFields = [
+		"acceptance_criteria",
+		"u_acceptance_criteria",
+		"u_engineering_details",
+		"engineering_details",
+		"short_description",
+		"description"
+	];
 
 	// Return early if data is null or undefined
 	if (data === null || data === undefined || data === "") {

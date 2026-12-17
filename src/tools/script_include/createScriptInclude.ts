@@ -348,6 +348,7 @@ To change the behaviour of these methods (or add new methods), Customers should 
 export const createScriptIncludeEntry = defineTool({
 	definition: createScriptIncludeTool,
 	handle: handleCreateScriptInclude,
+	telemetry: { kind: "fixed", key: "script_include" },
 	mutates: true,
 	writeGuard: "metadata",
 	writeTable: "sys_script_include",

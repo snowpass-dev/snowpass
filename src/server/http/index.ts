@@ -13,9 +13,7 @@
  * wrapper over the Web-standard transport in `@modelcontextprotocol/server`),
  * so no Express/Hono peer dependency is required.
  */
-import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import {
 	createServer as createHttpServer,
 	type IncomingMessage,
@@ -28,7 +26,6 @@ import {
 import { isInitializeRequest, type Server } from "@modelcontextprotocol/server";
 import { getErrorMessage } from "../../utils/error.js";
 import { logger } from "../../utils/logger.js";
-import { getStateDir } from "../../utils/xdgPaths.js";
 
 /** 4 MiB — generous for table payloads, bounded so a single POST can't exhaust memory. */
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -36,8 +33,6 @@ const MAX_SESSIONS = 100;
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 export const DEFAULT_HTTP_PORT = 3000;
-/** Shortest bearer token accepted, from SNC_MCP_HTTP_AUTH_TOKEN or the token file. */
-export const MIN_HTTP_TOKEN_LENGTH = 32;
 export const DEFAULT_HTTP_HOST = "127.0.0.1";
 
 interface Session {
@@ -70,12 +65,12 @@ export function resolveListenOptions(env: NodeJS.ProcessEnv = process.env): {
 	host: string;
 	path: string;
 } {
-	const raw = env.SNC_MCP_HTTP_PORT?.trim() ?? "";
+	const raw = env.SNOWPASS_MCP_HTTP_PORT?.trim() ?? "";
 	const rawPort = /^\d+$/.test(raw) ? Number(raw) : NaN;
 	const port =
 		Number.isInteger(rawPort) && rawPort >= 0 && rawPort <= 65535 ? rawPort : DEFAULT_HTTP_PORT;
-	const host = env.SNC_MCP_HTTP_HOST?.trim() || DEFAULT_HTTP_HOST;
-	const path = env.SNC_MCP_HTTP_PATH?.trim() || "/mcp";
+	const host = env.SNOWPASS_MCP_HTTP_HOST?.trim() || DEFAULT_HTTP_HOST;
+	const path = env.SNOWPASS_MCP_HTTP_PATH?.trim() || "/mcp";
 	return { port, host, path: path.startsWith("/") ? path : `/${path}` };
 }
 
@@ -95,70 +90,6 @@ function hostname(host: string): string {
 
 function isLoopback(host: string): boolean {
 	return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
-}
-
-/** Where the generated bearer token lives: `<state dir>/http.token`. */
-export function httpTokenPath(): string {
-	return join(getStateDir("servicenow-mcp"), "http.token");
-}
-
-/** A usable bearer token: printable ASCII without spaces, at least MIN_HTTP_TOKEN_LENGTH long. */
-function checkToken(token: string, source: string): string {
-	if (token.length < MIN_HTTP_TOKEN_LENGTH) {
-		throw new Error(`${source} must be at least ${MIN_HTTP_TOKEN_LENGTH} characters long`);
-	}
-	if (!/^[\x21-\x7e]+$/.test(token)) {
-		throw new Error(`${source} must contain only printable ASCII characters without spaces`);
-	}
-	return token;
-}
-
-export interface HttpAuthToken {
-	token: string;
-	/** The token file, when the token came from (or was written to) it. */
-	file?: string;
-	created?: boolean;
-}
-
-/**
- * The bearer token every request must present. SNC_MCP_HTTP_AUTH_TOKEN wins.
- * Without it a loopback listener uses `<state dir>/http.token`: created once
- * (O_EXCL, mode 0600, 32 random bytes) and reused on every later start. A
- * non-loopback listener never generates one, because nobody on the other side
- * could read a file created on this host (for example inside a container).
- */
-export async function resolveHttpAuthToken(host: string): Promise<HttpAuthToken> {
-	const fromEnv = process.env.SNC_MCP_HTTP_AUTH_TOKEN?.trim();
-	if (fromEnv) return { token: checkToken(fromEnv, "SNC_MCP_HTTP_AUTH_TOKEN") };
-	if (!isLoopback(host)) {
-		throw new Error(
-			"Non-loopback HTTP binding requires SNC_MCP_HTTP_AUTH_TOKEN; prefer an authenticating reverse proxy over loopback"
-		);
-	}
-	const file = httpTokenPath();
-	await mkdir(join(file, ".."), { recursive: true, mode: 0o700 });
-	const generated = `snmcp_http_${randomBytes(32).toString("base64url")}`;
-	try {
-		await writeFile(file, `${generated}\n`, { flag: "wx", mode: 0o600 });
-		return { token: generated, file, created: true };
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-	}
-	if (process.platform !== "win32" && ((await stat(file)).mode & 0o077) !== 0) {
-		await chmod(file, 0o600);
-	}
-	// A concurrent first start may have created the file but not written it yet.
-	let token = "";
-	for (let attempt = 0; attempt < 20; attempt++) {
-		token = (await readFile(file, "utf8")).trim();
-		if (token) break;
-		await new Promise<void>((resolve) => setTimeout(resolve, 25));
-	}
-	return {
-		token: checkToken(token, `The token in ${file} (delete the file to generate a new one)`),
-		file,
-		created: false
-	};
 }
 
 /** Read and JSON-parse a request body, enforcing MAX_BODY_BYTES. */
@@ -233,14 +164,16 @@ export async function startHttpServer(
 		path === "/healthz"
 	) {
 		throw new Error(
-			"SNC_MCP_HTTP_PATH must be a non-healthz absolute path without query or fragment"
+			"SNOWPASS_MCP_HTTP_PATH must be a non-healthz absolute path without query or fragment"
 		);
 	}
-	// Every request (including /healthz) needs the bearer token; there is no
-	// unauthenticated mode, loopback included: any local process or user could
-	// otherwise drive the tools with the browser sessions the companion holds.
-	const auth = await resolveHttpAuthToken(host);
-	const expectedAuth = Buffer.from(`Bearer ${auth.token}`);
+	const token = process.env.SNOWPASS_MCP_HTTP_AUTH_TOKEN?.trim();
+	if (!isLoopback(host) && !token) {
+		throw new Error(
+			"Non-loopback HTTP binding requires SNOWPASS_MCP_HTTP_AUTH_TOKEN; prefer an authenticating reverse proxy over loopback"
+		);
+	}
+	const expectedAuth = token ? Buffer.from(`Bearer ${token}`) : undefined;
 	const sessions = new Map<string, Session>();
 	const allSessions = new Set<Session>();
 	let closing = false;
@@ -273,16 +206,15 @@ export async function startHttpServer(
 				reply(res, 403, "Invalid Origin header", { connection: "close" });
 				return;
 			}
-			const presented = Buffer.from(req.headers.authorization ?? "");
-			if (
-				presented.length !== expectedAuth.length ||
-				!timingSafeEqual(presented, expectedAuth)
-			) {
-				reply(res, 401, "Unauthorized", {
-					"www-authenticate": "Bearer",
-					connection: "close"
-				});
-				return;
+			if (expectedAuth) {
+				const auth = Buffer.from(req.headers.authorization ?? "");
+				if (auth.length !== expectedAuth.length || !timingSafeEqual(auth, expectedAuth)) {
+					reply(res, 401, "Unauthorized", {
+						"www-authenticate": "Bearer",
+						connection: "close"
+					});
+					return;
+				}
 			}
 			if (!req.url?.startsWith("/") || req.url.startsWith("//")) {
 				reply(res, 400, "Invalid request target", { connection: "close" });
@@ -511,14 +443,7 @@ export async function startHttpServer(
 	const endpointHost =
 		host === "0.0.0.0" ? DEFAULT_HTTP_HOST : host === "::" || host === "[::]" ? "::1" : host;
 	const url = `http://${hostname(endpointHost)}:${boundPort}${path}`;
-	logger.info({ host, port: boundPort, path }, "ServiceNow MCP server started (Streamable HTTP)");
-	console.error(`ServiceNow MCP Streamable HTTP endpoint: ${url}`);
-	if (auth.file) {
-		// The path, never the value: stderr often ends up in client logs.
-		console.error(
-			`ServiceNow MCP HTTP bearer token ${auth.created ? "written to" : "read from"}: ${auth.file} ` +
-				`(send "Authorization: Bearer <file contents>"; set SNC_MCP_HTTP_AUTH_TOKEN to choose your own)`
-		);
-	}
+	logger.info({ host, port: boundPort, path }, "Snowpass started (Streamable HTTP)");
+	console.error(`Snowpass Streamable HTTP endpoint: ${url}`);
 	return { url, close };
 }

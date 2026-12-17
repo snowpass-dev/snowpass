@@ -1,5 +1,5 @@
 /**
- * Instance app-search service tests.
+ * Instance app-search service tests (issue #158).
  *
  * Seams: mock-instance HTTP boundary — wire-level URL/query params of the
  * TWO table requests (v_plugin + sys_scope), the case-insensitive LIKE
@@ -15,13 +15,13 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
 		auth: {
 			type: "basic",
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -37,7 +37,7 @@ import { request } from "undici";
 import { resolveContext } from "../../auth/contextResolver.js";
 import { searchInstanceApps } from "./appSearch.js";
 
-const INSTANCE = "https://dev12345.service-now.com";
+const INSTANCE = "https://acme.service-now.com";
 
 const PLUGIN_ROWS = [
 	{ id: "com.snc.incident", name: "Incident Management", version: "1.0.0", active: "true" },

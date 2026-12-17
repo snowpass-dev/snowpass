@@ -51,5 +51,6 @@ export async function handleDeactivateWidgetInstance(args: {
 export const deactivateWidgetInstanceEntry = defineTool({
 	definition: deactivateWidgetInstanceTool,
 	handle: handleDeactivateWidgetInstance,
+	telemetry: { kind: "fixed", key: "widget_instance" },
 	mutates: true
 });

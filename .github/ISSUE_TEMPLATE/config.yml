@@ -1,8 +1,0 @@
-blank_issues_enabled: false
-contact_links:
-  - name: Report a security vulnerability
-    url: https://github.com/yadav-prakhar/servicenow-mcp/security/advisories/new
-    about: Please report vulnerabilities privately, not as a public issue. See SECURITY.md.
-  - name: ServiceNow product support
-    url: https://support.servicenow.com/
-    about: This project is unofficial and not affiliated with ServiceNow. For problems with ServiceNow itself, contact ServiceNow.

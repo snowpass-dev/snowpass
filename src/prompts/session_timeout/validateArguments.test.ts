@@ -4,9 +4,13 @@
 import { describe, it, expect } from "vitest";
 import { PromptArgumentError, validateSessionTimeoutArguments } from "./validateArguments.js";
 
-function refuse(args: Record<string, string | undefined>): string {
+const TARGETS = {
+	baseUrl: "https://dev12345.service-now.com"
+};
+
+function refuse(args: Record<string, string | undefined>, targets = TARGETS): string {
 	try {
-		validateSessionTimeoutArguments(args);
+		validateSessionTimeoutArguments(args, targets);
 	} catch (error) {
 		expect(error).toBeInstanceOf(PromptArgumentError);
 		return (error as Error).message;
@@ -16,14 +20,19 @@ function refuse(args: Record<string, string | undefined>): string {
 
 describe("validateSessionTimeoutArguments", () => {
 	it("accepts an empty argument set", () => {
-		expect(() => validateSessionTimeoutArguments({})).not.toThrow();
+		expect(() => validateSessionTimeoutArguments({}, TARGETS)).not.toThrow();
 	});
 
 	it("accepts a dev instance origin and treats an empty instance_url as omitted", () => {
 		expect(() =>
-			validateSessionTimeoutArguments({ instance_url: "https://dev99999.service-now.com" })
+			validateSessionTimeoutArguments({ instance_url: "https://dev99999.service-now.com" }, TARGETS)
 		).not.toThrow();
-		expect(() => validateSessionTimeoutArguments({ instance_url: "  " })).not.toThrow();
+		expect(() => validateSessionTimeoutArguments({ instance_url: "  " }, TARGETS)).not.toThrow();
+	});
+
+	it("refuses an omitted instance_url when no SNOWPASS_BASE_URL is configured", () => {
+		const message = refuse({}, { baseUrl: "" });
+		expect(message).toContain("SNOWPASS_BASE_URL");
 	});
 
 	it("refuses a non-http instance_url", () => {
@@ -38,7 +47,7 @@ describe("validateSessionTimeoutArguments", () => {
 	});
 
 	it("accepts a positive whole target_minutes", () => {
-		expect(() => validateSessionTimeoutArguments({ target_minutes: "1440" })).not.toThrow();
+		expect(() => validateSessionTimeoutArguments({ target_minutes: "1440" }, TARGETS)).not.toThrow();
 	});
 
 	it("refuses apply values other than true or false", () => {
@@ -47,7 +56,7 @@ describe("validateSessionTimeoutArguments", () => {
 	});
 
 	it("accepts apply true and false", () => {
-		expect(() => validateSessionTimeoutArguments({ apply: "true" })).not.toThrow();
-		expect(() => validateSessionTimeoutArguments({ apply: "false" })).not.toThrow();
+		expect(() => validateSessionTimeoutArguments({ apply: "true" }, TARGETS)).not.toThrow();
+		expect(() => validateSessionTimeoutArguments({ apply: "false" }, TARGETS)).not.toThrow();
 	});
 });

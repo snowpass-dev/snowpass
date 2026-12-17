@@ -6,9 +6,7 @@ export default defineConfig({
 		environment: "node",
 		include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
 		exclude: ["node_modules", "dist"],
-		// companionEnv first: it isolates the companion home/keychain/auto-spawn
-		// before any test module is imported.
-		setupFiles: ["./tests/helpers/companionEnv.ts", "./tests/setup.ts"],
+		setupFiles: ["./tests/setup.ts"],
 		globals: true,
 		coverage: {
 			provider: "v8",

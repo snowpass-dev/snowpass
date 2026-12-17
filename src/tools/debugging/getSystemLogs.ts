@@ -189,5 +189,6 @@ export async function handleGetSystemLogs(args: {
 
 export const getSystemLogsEntry = defineTool({
 	definition: getSystemLogsTool,
-	handle: handleGetSystemLogs
+	handle: handleGetSystemLogs,
+	telemetry: { kind: "fixed", key: "syslog" }
 });

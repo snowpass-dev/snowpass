@@ -6,6 +6,8 @@ import { toolRegistry, type ToolRegistry } from "../toolsets/index.js";
 import type { ToolContext, ToolResult } from "../toolsets/types.js";
 import { enforceToolGuard } from "../utils/guardrails.js";
 import { appendAudit, hashPayload } from "../utils/audit.js";
+import { MCPTelemetryService } from "../services/telemetry/index.js";
+import { contextKeyFor } from "./telemetryContext.js";
 
 // =============== Set up the tool request handlers for MCP server ===============
 
@@ -44,7 +46,7 @@ async function callTool(
 	if (lookup.status === "disabled") {
 		return createToolResponse(
 			null,
-			`Tool "${name}" belongs to a disabled toolset (${lookup.toolsetId}), enable it via SNC_TOOLSETS`
+			`Tool "${name}" belongs to a disabled toolset (${lookup.toolsetId}), enable it via SNOWPASS_TOOLSETS`
 		);
 	}
 	if (lookup.status === "blocked") {
@@ -63,6 +65,12 @@ async function callTool(
 	}
 
 	const { tool } = lookup;
+
+	// Record all invocations (including those that will error) to track attempted usage
+	MCPTelemetryService.getInstance()?.record(name, contextKeyFor(tool.telemetry, args));
+	if (typeof args?.instanceUrl === "string") {
+		MCPTelemetryService.getInstance()?.recordRuntimeInstance(args.instanceUrl);
+	}
 
 	const callArgs = args ?? {};
 	const guard = enforceToolGuard(tool, callArgs);

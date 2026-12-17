@@ -2,13 +2,13 @@ import { describe, it, expect, afterEach } from "vitest";
 import { getWritePolicy } from "./writePolicy.js";
 
 const KEYS = [
-	"SNC_WRITE_ENABLED",
-	"SNC_SCRIPTING_ENABLED",
-	"SNC_TABLE_DENYLIST",
-	"SNC_FIELD_DENYLIST",
-	"SNC_WRITE_SCOPE_PREFIX",
-	"SNC_AUDIT_ENABLED",
-	"SNC_AUDIT_LOG"
+	"SNOWPASS_WRITE_ENABLED",
+	"SNOWPASS_SCRIPTING_ENABLED",
+	"SNOWPASS_TABLE_DENYLIST",
+	"SNOWPASS_FIELD_DENYLIST",
+	"SNOWPASS_WRITE_SCOPE_PREFIX",
+	"SNOWPASS_AUDIT_ENABLED",
+	"SNOWPASS_AUDIT_LOG"
 ] as const;
 
 const original = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
@@ -47,8 +47,8 @@ describe("getWritePolicy", () => {
 		expect(policy.scopePrefixes).toEqual([]);
 	});
 
-	it("turns off only writes when SNC_WRITE_ENABLED=false", () => {
-		setEnv({ SNC_WRITE_ENABLED: "false" });
+	it("turns off only writes when SNOWPASS_WRITE_ENABLED=false", () => {
+		setEnv({ SNOWPASS_WRITE_ENABLED: "false" });
 
 		const policy = getWritePolicy();
 
@@ -59,9 +59,9 @@ describe("getWritePolicy", () => {
 
 	it("trims and lowercases denylist entries, dropping blanks", () => {
 		setEnv({
-			SNC_TABLE_DENYLIST: " Sys_User , cmdb_ci ,, ",
-			SNC_FIELD_DENYLIST: " Password , Secret_Field ",
-			SNC_WRITE_SCOPE_PREFIX: " X_My_App , x_other "
+			SNOWPASS_TABLE_DENYLIST: " Sys_User , cmdb_ci ,, ",
+			SNOWPASS_FIELD_DENYLIST: " Password , Secret_Field ",
+			SNOWPASS_WRITE_SCOPE_PREFIX: " X_My_App , x_other "
 		});
 
 		const policy = getWritePolicy();
@@ -72,7 +72,7 @@ describe("getWritePolicy", () => {
 	});
 
 	it("always includes the built-in credential fields", () => {
-		setEnv({ SNC_FIELD_DENYLIST: "some_custom_field" });
+		setEnv({ SNOWPASS_FIELD_DENYLIST: "some_custom_field" });
 
 		const policy = getWritePolicy();
 
@@ -84,7 +84,7 @@ describe("getWritePolicy", () => {
 	});
 
 	it("reads the audit log path and re-reads the environment on every call", () => {
-		setEnv({ SNC_AUDIT_LOG: "/tmp/audit.jsonl", SNC_AUDIT_ENABLED: "false" });
+		setEnv({ SNOWPASS_AUDIT_LOG: "/tmp/audit.jsonl", SNOWPASS_AUDIT_ENABLED: "false" });
 
 		const first = getWritePolicy();
 		expect(first.auditLogPath).toBe("/tmp/audit.jsonl");

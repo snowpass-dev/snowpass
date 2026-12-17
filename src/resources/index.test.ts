@@ -5,10 +5,10 @@ import { describe, it, expect } from "vitest";
 import { serviceNowResources, getAllMcpResources, getMcpResource } from "./index.js";
 
 describe("resources index", () => {
-	it("should expose the table relationship and story prompt resources in order", () => {
+	it("should expose the ARB and story prompt resources in order", () => {
 		expect(serviceNowResources.map((r) => r.uri)).toEqual([
-			"prompt://servicenow-mcp/arb/doc_generator",
-			"prompt://servicenow-mcp/story/story_generator"
+			"prompt://snowpass/arb/doc_generator",
+			"prompt://snowpass/story/story_generator"
 		]);
 	});
 
@@ -17,14 +17,14 @@ describe("resources index", () => {
 	});
 
 	it("getMcpResource should find a resource by uri", () => {
-		const found = getMcpResource("prompt://servicenow-mcp/arb/doc_generator");
+		const found = getMcpResource("prompt://snowpass/arb/doc_generator");
 		expect(found).toBeDefined();
-		expect(found?.name).toBe("Table Relationship Diagram Generator");
+		expect(found?.name).toBe("ARB Document Generator");
 		expect(found?.mimeType).toBe("text/plain");
 	});
 
 	it("getMcpResource should return undefined for unknown uris", () => {
-		expect(getMcpResource("prompt://servicenow-mcp/nope")).toBeUndefined();
+		expect(getMcpResource("prompt://snowpass/nope")).toBeUndefined();
 	});
 
 	it("each resource getContent should return its non-empty prompt text", async () => {

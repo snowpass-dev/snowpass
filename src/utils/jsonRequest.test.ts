@@ -1,7 +1,6 @@
 /**
  * JSON-expecting request unit tests
  */
-import { CAPTURE_PATH } from "@auth/capturePath.js";
 import { describe, it, expect, beforeEach, vi, Mock } from "vitest";
 
 vi.mock("undici", () => ({
@@ -11,8 +10,8 @@ vi.mock("undici", () => ({
 import { request } from "undici";
 import { assertJsonResponse, NonJsonResponseError, requestJson } from "./jsonRequest.js";
 
-const URL_ = "https://dev12345.service-now.com/api/now/table/incident?sysparm_limit=1";
-const ORIGIN = "https://dev12345.service-now.com";
+const URL_ = "https://dev123456.service-now.com/api/now/table/incident?sysparm_limit=1";
+const ORIGIN = "https://dev123456.service-now.com";
 
 const NGINX_302 =
 	"<html>\n<head><title>302 Found</title></head>\n<body>\n<center><h1>302 Found</h1></center>\n" +
@@ -67,14 +66,14 @@ describe("assertJsonResponse", () => {
 		await expect(assertJsonResponse(untyped, URL_)).resolves.toBe(untyped);
 	});
 
-	it("classifies the hibernation 302 as instance_unavailable", async () => {
+	it("classifies the hibernated-instance 302 as instance_unavailable", async () => {
 		const res = response(
 			302,
 			{
 				"content-type": "text/html",
 				location:
-					"https://hibernation.example.com/instance_not_available" +
-					"?instance_name=dev12345.service-now.com"
+					"https://hibernate.example.com/api/snc/iron_dome_hibernate_api/instance_not_available" +
+					"?instance_name=dev123456.service-now.com"
 			},
 			NGINX_302
 		);
@@ -84,7 +83,7 @@ describe("assertJsonResponse", () => {
 		expect(error.statusCode).toBe(302);
 		expect(error.instanceUrl).toBe(ORIGIN);
 		expect(error.location).toBe(
-			"https://hibernation.example.com/instance_not_available"
+			"https://hibernate.example.com/api/snc/iron_dome_hibernate_api/instance_not_available"
 		);
 		expect(error.message).toMatch(/^non_json_response \(instance_unavailable\): /);
 		expect(error.message).toContain(ORIGIN);
@@ -105,7 +104,7 @@ describe("assertJsonResponse", () => {
 				assertJsonResponse(response(302, { location }, ""), URL_)
 			);
 			expect(error.kind).toBe("auth_redirect");
-			expect(error.message).toContain(CAPTURE_PATH);
+			expect(error.message).toContain("reauthenticate_instance");
 		}
 	});
 

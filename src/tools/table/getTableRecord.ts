@@ -105,5 +105,6 @@ export async function handleGetTableRecord(args: {
 
 export const getTableRecordEntry = defineTool({
 	definition: tableRecordTool,
-	handle: handleGetTableRecord
+	handle: handleGetTableRecord,
+	telemetry: { kind: "table", arg: "table" }
 });

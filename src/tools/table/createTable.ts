@@ -344,5 +344,6 @@ export async function handleCreateTable(args: {
 export const createTableEntry = defineTool({
 	definition: createTableTool,
 	handle: handleCreateTable,
+	telemetry: { kind: "table", arg: "name" },
 	mutates: true
 });

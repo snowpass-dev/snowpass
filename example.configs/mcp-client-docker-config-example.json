@@ -5,19 +5,18 @@
 		"-i",
 		"--rm",
 		"-e",
-		"SNC_BASE_URL",
+		"SNOWPASS_BASE_URL=https://your-instance.service-now.com",
 		"-e",
-		"SNC_AUTH_TYPE",
+		"SNOWPASS_AUTH_TYPE=basic",
 		"-e",
-		"SNC_USER",
+		"SNOWPASS_USER=your_username",
 		"-e",
-		"SNC_PASS",
-		"ghcr.io/yadav-prakhar/servicenow-mcp"
+		"SNOWPASS_PASS=your_password",
+		"-e",
+		"LOG_LEVEL=info",
+		"snowpass"
 	],
 	"env": {
-		"SNC_BASE_URL": "https://dev12345.service-now.com",
-		"SNC_AUTH_TYPE": "basic",
-		"SNC_USER": "your-username",
-		"SNC_PASS": "your-password"
+		"DOTENV_SILENCE": "true"
 	}
 }

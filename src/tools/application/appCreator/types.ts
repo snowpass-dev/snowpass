@@ -438,7 +438,7 @@ export const appCreatorTableOperationsSchema = {
 		instanceUrl: {
 			type: "string",
 			description:
-				"Optional. Full origin URL of the target ServiceNow instance (e.g., 'https://your-instance.service-now.com'). When provided, credentials are read from the companion's credential store keyed by this URL. If omitted, falls back to SNC_BASE_URL + SNC_AUTH_TYPE configured at startup.",
+				"Optional. Full origin URL of the target ServiceNow instance (e.g., 'https://acme.service-now.com'). When provided, credentials are captured automatically from a browser login, keyed by this URL. If omitted, falls back to SNOWPASS_BASE_URL + SNOWPASS_AUTH_TYPE configured at startup.",
 			nullable: true
 		}
 	},

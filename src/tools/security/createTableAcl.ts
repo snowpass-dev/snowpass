@@ -162,6 +162,7 @@ export async function handleCreateTableAcl(args: CreateTableAclArgs) {
 export const createTableAclEntry = defineTool({
 	definition: createTableAclTool,
 	handle: handleCreateTableAcl,
+	telemetry: { kind: "table", arg: "table" },
 	mutates: true,
 	writeGuard: "metadata"
 });

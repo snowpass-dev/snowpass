@@ -2,8 +2,10 @@
  * Application-scope resolution for the generic tools (`create_table`,
  * `create_table_record`, `create_script_include`).
  *
- * Kept apart from toolHelpers.ts because it calls the table service, while
- * the helpers there are pure response formatting with no service imports.
+ * Kept apart from toolHelpers.ts because it calls the generic, instance-lane
+ * table service: keeping it separate leaves the pure response helpers there
+ * free of credential-store imports
+ * (ADR-0003, enforced by src/auth/credentialLaneSeparation.test.ts).
  */
 import { getTableRecords } from "@services/index.js";
 import { logger } from "@utils/logger.js";

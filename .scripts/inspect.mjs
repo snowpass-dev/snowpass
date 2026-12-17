@@ -4,7 +4,7 @@
  * so it always shows the current state of the working tree.
  *
  *   npm run inspect
- *   SNC_TOOLSETS=table,instance npm run inspect   # one-off override
+ *   SNOWPASS_TOOLSETS=table,instance npm run inspect        # one-off override
  *
  * Environment for the server, first match wins:
  *   1. `.env` in the repo root
@@ -25,7 +25,7 @@ import dotenv from "dotenv";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENTRY = join(REPO_ROOT, "src/index.ts");
 const TSX_CLI = join(REPO_ROOT, "node_modules/tsx/dist/cli.mjs");
-const SERVER_NAME = "servicenow-mcp";
+const SERVER_NAME = "snowpass";
 
 /** Find the ~/.claude.json MCP server entry that runs this repo's src/index.ts */
 function claudeConfigEnv() {

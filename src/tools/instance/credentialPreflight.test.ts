@@ -1,5 +1,5 @@
 /**
- * Pure classification of the schema-v3 bulk status report into the four
+ * Pure classification of the schema-v2 bulk status report into the four
  * credential states the named-instance tools act on. No I/O here: the store
  * read itself is covered at the tool and credential-service seams.
  */
@@ -12,19 +12,20 @@ import {
 } from "./credentialPreflight.js";
 import type { StoredInstanceSummary } from "@auth/instanceCredentials.js";
 
-const ORIGIN = "https://dev12345.service-now.com";
+const ORIGIN = "https://acme.service-now.com";
 
 function report(overrides: Partial<StoredInstanceSummary> = {}): StoredInstanceSummary {
 	return {
 		instanceUrl: ORIGIN,
 		credentialPresent: true,
+		lastCapturedAt: null,
 		lastVerification: null,
 		...overrides
 	};
 }
 
-const REJECTED = { result: "rejected", observedAt: "2026-09-25T09:00:00.000Z", statusCode: 401 };
-const ACCEPTED = { result: "accepted", observedAt: "2026-09-25T11:00:00.000Z", statusCode: 200 };
+const REJECTED = { result: "rejected", at: "2026-09-25T09:00:00.000Z", statusCode: 401 } as const;
+const ACCEPTED = { result: "accepted", at: "2026-09-25T11:00:00.000Z", statusCode: 200 } as const;
 
 describe("classifyCredentialStatus", () => {
 	it("treats an origin absent from the store as never authenticated", () => {

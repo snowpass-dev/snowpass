@@ -4,7 +4,7 @@
 import { http, HttpResponse } from "msw";
 import { TEST_ENV } from "./testConfig.js";
 
-const baseUrl = TEST_ENV.SNC_BASE_URL;
+const baseUrl = TEST_ENV.SNOWPASS_BASE_URL;
 
 /**
  * Sample table data for testing

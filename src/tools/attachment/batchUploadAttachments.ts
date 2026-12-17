@@ -204,6 +204,7 @@ export async function handleBatchUploadAttachments(args: {
 export const batchUploadAttachmentsEntry = defineTool({
 	definition: batchUploadAttachmentsTool,
 	handle: handleBatchUploadAttachments,
+	telemetry: { kind: "table", arg: "tableName" },
 	mutates: true,
 	writeGuard: "none"
 });

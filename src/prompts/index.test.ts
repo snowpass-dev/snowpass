@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import { serviceNowPrompts, getAllMcpPrompts, getMcpPrompt } from "./index.js";
 
 describe("prompts index", () => {
-	it("should expose the table relationship, story and session timeout prompts in order", () => {
+	it("should expose the ARB, story and session timeout prompts in order", () => {
 		expect(serviceNowPrompts.map((p) => p.name)).toEqual([
 			"arb_doc_generator",
 			"story_generator",

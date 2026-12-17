@@ -152,5 +152,6 @@ export async function handleGetScheduledJobs(args: {
 
 export const getScheduledJobsEntry = defineTool({
 	definition: getScheduledJobsTool,
-	handle: handleGetScheduledJobs
+	handle: handleGetScheduledJobs,
+	telemetry: { kind: "fixed", key: "scheduled_jobs" }
 });

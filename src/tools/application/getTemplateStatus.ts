@@ -57,5 +57,6 @@ export async function handleGetTemplateStatus(args: {
 
 export const getTemplateStatusEntry = defineTool({
 	definition: getTemplateStatusTool,
-	handle: handleGetTemplateStatus
+	handle: handleGetTemplateStatus,
+	telemetry: { kind: "fixed", key: "app" }
 });

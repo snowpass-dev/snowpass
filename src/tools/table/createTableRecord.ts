@@ -173,5 +173,6 @@ export async function handleCreateTableRecord(args: {
 export const createTableRecordEntry = defineTool({
 	definition: createTableRecordTool,
 	handle: handleCreateTableRecord,
+	telemetry: { kind: "table", arg: "table" },
 	mutates: true
 });

@@ -26,7 +26,7 @@ export interface AuditEntry {
 }
 
 export function auditLogPath(): string {
-	return process.env.SNC_AUDIT_LOG ?? join(getStateDir("servicenow-mcp"), "audit", "audit.jsonl");
+	return process.env.SNOWPASS_AUDIT_LOG ?? join(getStateDir("snowpass"), "audit", "audit.jsonl");
 }
 
 export function hashPayload(payload: unknown): string | undefined {
@@ -35,7 +35,7 @@ export function hashPayload(payload: unknown): string | undefined {
 }
 
 export async function appendAudit(entry: AuditEntry): Promise<void> {
-	if (process.env.SNC_AUDIT_ENABLED === "false") return;
+	if (process.env.SNOWPASS_AUDIT_ENABLED === "false") return;
 	const path = auditLogPath();
 	try {
 		await mkdir(dirname(path), { recursive: true });

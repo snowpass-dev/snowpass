@@ -144,5 +144,6 @@ export async function handleCompareInstanceData(args: CompareInstanceDataArgs = 
 
 export const compareInstanceDataEntry = defineTool({
 	definition: compareInstanceDataTool,
-	handle: handleCompareInstanceData
+	handle: handleCompareInstanceData,
+	telemetry: { kind: "fixed", key: "instance" }
 });

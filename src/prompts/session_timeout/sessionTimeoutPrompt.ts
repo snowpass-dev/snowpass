@@ -15,19 +15,18 @@ You are tasked with reviewing and, only when explicitly asked, changing the sess
 
 ## Arguments
 
-- \`instance_url\` (optional): the ServiceNow origin, for example \`https://<host>.service-now.com\`. If it is given, pass it as \`instanceUrl\` on every generic tool call. If it is omitted, leave \`instanceUrl\` out of every call. The calls then go to the instance configured through \`SNC_BASE_URL\`. Say which instance you used in the report.
+- \`instance_url\` (optional): the ServiceNow origin, for example \`https://<host>.service-now.com\`. If it is given, pass it as \`instanceUrl\` on every generic tool call. If it is omitted, leave \`instanceUrl\` out of every call. The calls then go to the instance configured through \`SNOWPASS_BASE_URL\`. Say which instance you used in the report.
 - \`target_minutes\` (optional, default \`1440\`): the target value in minutes. 1440 is the documented cap for \`glide.ui.session_timeout\`. If the value is above 1440 or below 1, do not proceed. Report the problem and ask for a valid value.
 - \`apply\` (optional, default \`false\`): when \`false\`, only report the planned changes. When \`true\`, write them.
 
-## STOP: only run this on a non-production instance
+## STOP: never run this on a shared or production instance
 
-**This activity is meant for development, test, and personal developer instances.** Changing session timeouts on a production or shared instance affects every user of that instance. Before any read or write:
+**This activity must never be performed on a shared or production ServiceNow instance.** Changing session timeouts there affects every user, whatever the requester asks for. Before any read or write:
 
-1. If \`instance_url\` was given, call \`get_instance_info\` with it as \`instanceUrl\` and read \`instanceName\` and \`instanceType\`.
-2. If \`instance_url\` was omitted, ask the user to confirm that the instance configured through \`SNC_BASE_URL\` is not a production or shared instance.
-3. If the instance is, or appears to be, a production or shared instance, or you cannot tell, stop and ask the user to confirm the target before continuing.
+1. Confirm with the user that the target is a personal development or demo instance.
+2. If \`instance_url\` was omitted, call \`get_instance_info\` without \`instanceUrl\` and confirm the configured instance is a dev or demo instance. If you cannot confirm that, stop.
 
-If the check fails or is unclear, stop and report that the task was not started. Do not continue on a different route.
+If the check fails or is unclear, stop and report that the task was refused for a shared or production target. Do not continue on a different route.
 
 ## In-scope properties
 
@@ -85,7 +84,7 @@ If an in-scope property has no record, report it as "not found" or "not set". **
 
 State these warnings in your response before you write anything:
 - **\`life_span\` properties:** these were \`0\` (disabled) on the reference instance. Setting them to 1440 makes active sessions end one day after login, even when the user is active.
-- **Guest timeout:** \`glide.guest.session_timeout\` is often kept low on purpose to limit memory used by guest sessions. Raising it increases guest session memory use.
+- **Guest timeout:** \`glide.guest.session_timeout\` was lowered to 5 minutes on purpose (PRB1985070) to limit memory used by guest sessions. Raising it increases guest session memory use.
 
 ### 6. Report planned changes (when apply is false)
 
@@ -97,12 +96,12 @@ Do not write anything. Show the planned changes in the output table, with the st
 - Write with \`update_table_record\`, \`table\` = \`sys_properties\`, \`sys_id\` from the read, and \`data\` = \`{"value": "<converted value as a string>"}\`. Update one record at a time.
 - After each write, read the record back with \`get_table_record\` (\`table\` = \`sys_properties\`, \`sys_id\`, \`fields\` = \`name,value\`). Confirm that the value matches the target.
 - **Stop at the first failed write**, whether it is an error, a blocked write, or a read-back mismatch. Report it and do not continue silently to the remaining records.
-- If a write is blocked by the write guard (\`SNC_WRITE_ENABLED\`, \`SNC_TABLE_DENYLIST\`, \`SNC_WRITE_SCOPE_PREFIX\`), report the block reason and stop. **Do not try another route.** That means no \`execute_background_script\`, no other table, no delete or create tools, and no different tool that changes the same values.
+- If a write is blocked by the write guard (\`SNOWPASS_WRITE_ENABLED\`, \`SNOWPASS_TABLE_DENYLIST\`, \`SNOWPASS_WRITE_SCOPE_PREFIX\`), report the block reason and stop. **Do not try another route.** That means no \`execute_background_script\`, no other table, no delete or create tools, and no different tool that changes the same values.
 
 ## Output
 
 1. A table with the columns: property, unit, before, after, status. Status is one of "planned", "unchanged", "updated", "verified", "not found", "not set", "failed", or "blocked". "unchanged" means the current value already equals the converted target value, so nothing was written.
 2. A list of the exclusions that matched the instance, and any candidate skipped as unclear, with the reason.
-3. The instance you used (the \`instance_url\`, or the \`SNC_BASE_URL\` instance when it was omitted).
-4. Any stop condition that applied, such as an unconfirmed production target, an invalid \`target_minutes\`, or a failed write.
+3. The instance you used (the \`instance_url\`, or the \`SNOWPASS_BASE_URL\` instance when it was omitted).
+4. Any stop condition that applied, such as a shared-or-production-instance refusal, an invalid \`target_minutes\`, or a failed write.
 `;

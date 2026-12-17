@@ -1,10 +1,10 @@
 /**
- * search_instance_apps tool tests
+ * search_instance_apps tool tests (issues #158, #183)
  *
  * Seams under test:
  * - tool-handler seam: args -> MCP response, end-to-end result tagging
  *   (every result carries type/id/name/version/active)
- * - schema-v3 credential-status seam: ONE bulk metadata read answers the
+ * - schema-v2 credential-status seam: ONE bulk metadata read answers the
  *   preflight, and a never-authenticated origin is reported differently from
  *   one whose credentials were rejected. The browser flow is never opened and
  *   the instance is never contacted for either
@@ -15,7 +15,6 @@
  *   (v_plugin + sys_scope) with the case-insensitive LIKE query
  */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
-import { withCompanionProtocol } from "../../../tests/helpers/companionProtocol.js";
 
 // Mock undici
 vi.mock("undici", () => ({
@@ -32,13 +31,12 @@ vi.mock("@utils/index.js", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
 		auth: {
-			type: "basic",
-			companionPort: "9999"
+			type: "basic"
 		}
 	}
 }));
@@ -49,27 +47,34 @@ vi.mock("../../auth/contextResolver.js", () => ({
 	resolveContext: vi.fn()
 }));
 
-// Peek-only guarantee: the browser auth flow must never trigger here
-vi.mock("../../auth/openBrowser.js", () => ({ openInBrowser: vi.fn(async () => undefined) }));
+// Peek-only guarantee: the browser capture must never trigger here
+vi.mock("@auth/browserLogin.js", () => ({
+	captureInstanceSession: vi.fn(),
+	INTERACTIVE_CAPTURE_TIMEOUT_MS: 180_000
+}));
+vi.mock("@auth/instanceCredentials.js", async () => {
+	const actual = await vi.importActual<object>("@auth/instanceCredentials.js");
+	return { ...actual, peekStoredInstanceStatus: vi.fn() };
+});
 
 // Import after mocks are set up
 import { request } from "undici";
 import { AuthService } from "../../auth/index.js";
 import { resolveContext } from "../../auth/contextResolver.js";
-import { openInBrowser } from "../../auth/openBrowser.js";
+import { captureInstanceSession } from "@auth/browserLogin.js";
+import { peekStoredInstanceStatus } from "@auth/instanceCredentials.js";
 import { CredentialRejectedError } from "../../auth/withAuthRetry.js";
 import {
 	searchInstanceAppsTool,
 	handleSearchInstanceApps
 } from "./searchInstanceApps.js";
 
-const mockExec = vi.mocked(openInBrowser);
-const INSTANCE = "https://dev12345.service-now.com";
-const BULK_URL = "http://127.0.0.1:9999/mcp/credentials/instances";
-const SERVER_TIME = "2026-09-25T12:00:00.000Z";
+const mockCapture = vi.mocked(captureInstanceSession);
+const mockPeek = vi.mocked(peekStoredInstanceStatus);
+const INSTANCE = "https://acme.service-now.com";
 
-const ACCEPTED = { result: "accepted", observedAt: "2026-09-25T11:00:00.000Z", statusCode: 200 };
-const REJECTED = { result: "rejected", observedAt: "2026-09-25T09:00:00.000Z", statusCode: 401 };
+const ACCEPTED = { result: "accepted", at: "2026-09-25T11:00:00.000Z", statusCode: 200 } as const;
+const REJECTED = { result: "rejected", at: "2026-09-25T09:00:00.000Z", statusCode: 401 } as const;
 
 const PLUGIN_ROWS = [
 	{ id: "com.snc.incident", name: "Incident Management", version: "1.0.0", active: "true" }
@@ -92,52 +97,16 @@ function createMockResponse(options: { statusCode?: number; body?: unknown }) {
 	};
 }
 
-function storeResponse(status: number, body?: unknown) {
-	return Promise.resolve({
-		ok: status >= 200 && status < 300,
-		status,
-		statusText: status === 200 ? "OK" : "Error",
-		json: async () => body
-	} as Response);
-}
-
-function bulkEnvelope(instances: unknown[]) {
-	return { success: true, schemaVersion: 3, serverTime: SERVER_TIME, instances };
-}
-
-/**
- * Mock the local credential server at the fetch boundary. ONLY the schema-v3
- * bulk metadata route is answered: a per-instance read (the secret read used
- * by the action path) or any other URL throws, so a preflight that fans out
- * fails the test instead of silently passing.
- */
-function mockBulk(result: Response | Promise<Response>) {
-	(global.fetch as ReturnType<typeof vi.fn>).mockImplementation(
-		withCompanionProtocol(async (input: string | URL) => {
-			if (String(input) !== BULK_URL) {
-				throw new Error(`Unexpected non-bulk credential request: ${String(input)}`);
-			}
-			return result;
-		})
-	);
-}
-
-/** The four schema-v3 states for the instance under test. */
 const STORES = {
-	verified: bulkEnvelope([
-		{ instanceUrl: INSTANCE, credentialPresent: true, lastVerification: ACCEPTED }
-	]),
-	unverified: bulkEnvelope([
-		{ instanceUrl: INSTANCE, credentialPresent: true, lastVerification: null }
-	]),
-	rejected: bulkEnvelope([
-		{ instanceUrl: INSTANCE, credentialPresent: false, lastVerification: REJECTED }
-	]),
-	unknownOrigin: bulkEnvelope([
-		{ instanceUrl: "https://other.service-now.com", credentialPresent: true, lastVerification: null }
-	]),
-	empty: bulkEnvelope([])
+	verified: { instanceUrl: INSTANCE, credentialPresent: true, lastCapturedAt: null, lastVerification: ACCEPTED },
+	unverified: { instanceUrl: INSTANCE, credentialPresent: true, lastCapturedAt: null, lastVerification: null },
+	rejected: { instanceUrl: INSTANCE, credentialPresent: false, lastCapturedAt: null, lastVerification: REJECTED },
+	missing: null
 };
+
+function mockBulk(summary: (typeof STORES)[keyof typeof STORES]) {
+	mockPeek.mockResolvedValue(summary);
+}
 
 /** Answer each table request with its own rows, independent of call order. */
 function mockTableResponses() {
@@ -188,7 +157,6 @@ describe("searchInstanceAppsTool", () => {
 describe("handleSearchInstanceApps", () => {
 	beforeEach(() => {
 		AuthService.resetInstance();
-		vi.stubGlobal("fetch", vi.fn());
 		vi.clearAllMocks();
 		vi.mocked(resolveContext).mockResolvedValue({
 			baseUrl: INSTANCE,
@@ -196,13 +164,10 @@ describe("handleSearchInstanceApps", () => {
 		});
 	});
 
-	afterEach(() => {
-		vi.unstubAllGlobals();
-	});
 
-	describe("credential present (schema-v3 bulk seam)", () => {
+	describe("credential present (schema-v2 bulk seam)", () => {
 		it("returns every result tagged with type/id/name/version/active in ONE call", async () => {
-			mockBulk(storeResponse(200, STORES.verified));
+			mockBulk(STORES.verified);
 			mockTableResponses();
 
 			const payload = parse(
@@ -239,23 +204,20 @@ describe("handleSearchInstanceApps", () => {
 		});
 
 		it("reads status with ONE bulk request and never a per-instance metadata call", async () => {
-			mockBulk(storeResponse(200, STORES.verified));
+			mockBulk(STORES.verified);
 			mockTableResponses();
 
 			await handleSearchInstanceApps({ instanceUrl: INSTANCE, query: "incident" });
 
-			expect(global.fetch).toHaveBeenCalledTimes(1);
-			expect(global.fetch).toHaveBeenCalledWith(
-				BULK_URL,
-				expect.objectContaining({ signal: expect.any(AbortSignal) })
-			);
+			expect(mockPeek).toHaveBeenCalledTimes(1);
+			expect(mockPeek).toHaveBeenCalledWith(INSTANCE);
 			// The search itself runs against the requested origin through the
 			// shared credential-aware request path.
 			expect(resolveContext).toHaveBeenCalledWith(INSTANCE);
 		});
 
 		it("searches an unverified generation without claiming it was ever accepted", async () => {
-			mockBulk(storeResponse(200, STORES.unverified));
+			mockBulk(STORES.unverified);
 			mockTableResponses();
 
 			const payload = parse(
@@ -271,7 +233,7 @@ describe("handleSearchInstanceApps", () => {
 		});
 
 		it("searches both tables with the case-insensitive LIKE query at the HTTP seam", async () => {
-			mockBulk(storeResponse(200, STORES.verified));
+			mockBulk(STORES.verified);
 			mockTableResponses();
 
 			await handleSearchInstanceApps({ instanceUrl: INSTANCE, query: "Incident" });
@@ -296,7 +258,7 @@ describe("handleSearchInstanceApps", () => {
 		});
 
 		it("returns an isError response when the instance answers with an error", async () => {
-			mockBulk(storeResponse(200, STORES.verified));
+			mockBulk(STORES.verified);
 			(request as Mock).mockResolvedValue(
 				createMockResponse({ statusCode: 403, body: { error: "denied" } })
 			);
@@ -311,7 +273,7 @@ describe("handleSearchInstanceApps", () => {
 		});
 
 		it("surfaces a terminal credential_rejected action failure with its stable reason", async () => {
-			mockBulk(storeResponse(200, STORES.unverified));
+			mockBulk(STORES.unverified);
 			vi.mocked(resolveContext).mockRejectedValue(new CredentialRejectedError(INSTANCE));
 
 			const result = await handleSearchInstanceApps({
@@ -322,13 +284,13 @@ describe("handleSearchInstanceApps", () => {
 			expect(result).toHaveProperty("isError", true);
 			expect(result.content[0].text).toContain("credential_rejected");
 			expect(result.content[0].text).toContain("list_instances");
-			expect(mockExec).not.toHaveBeenCalled();
+			expect(mockCapture).not.toHaveBeenCalled();
 		});
 	});
 
-	describe("no usable credentials (schema-v3 bulk seam)", () => {
+	describe("no usable credentials (schema-v2 bulk seam)", () => {
 		it("answers a rejection tombstone with a hint — no browser, no instance contact", async () => {
-			mockBulk(storeResponse(200, STORES.rejected));
+			mockBulk(STORES.rejected);
 
 			const payload = parse(
 				await handleSearchInstanceApps({ instanceUrl: INSTANCE, query: "incident" })
@@ -344,19 +306,19 @@ describe("handleSearchInstanceApps", () => {
 
 			// Peek-only: the browser flow never opened and the instance was
 			// never contacted (no table query went out).
-			expect(mockExec).not.toHaveBeenCalled();
+			expect(mockCapture).not.toHaveBeenCalled();
 			expect(request).not.toHaveBeenCalled();
-			expect(global.fetch).toHaveBeenCalledTimes(1);
+			expect(mockPeek).toHaveBeenCalledTimes(1);
 		});
 
 		it("distinguishes a never-authenticated origin from a rejected one", async () => {
-			mockBulk(storeResponse(200, STORES.empty));
+			mockBulk(STORES.missing);
 
 			const missing = parse(
 				await handleSearchInstanceApps({ instanceUrl: INSTANCE, query: "incident" })
 			);
 			vi.clearAllMocks();
-			mockBulk(storeResponse(200, STORES.rejected));
+			mockBulk(STORES.rejected);
 			const rejected = parse(
 				await handleSearchInstanceApps({ instanceUrl: INSTANCE, query: "incident" })
 			);
@@ -370,11 +332,11 @@ describe("handleSearchInstanceApps", () => {
 
 			// Neither state contacted the instance or opened a browser.
 			expect(request).not.toHaveBeenCalled();
-			expect(mockExec).not.toHaveBeenCalled();
+			expect(mockCapture).not.toHaveBeenCalled();
 		});
 
 		it("treats an origin missing from a populated store as never authenticated", async () => {
-			mockBulk(storeResponse(200, STORES.unknownOrigin));
+			mockBulk(STORES.missing);
 
 			const payload = parse(
 				await handleSearchInstanceApps({ instanceUrl: INSTANCE, query: "incident" })
@@ -387,14 +349,14 @@ describe("handleSearchInstanceApps", () => {
 
 		it("stays peek-only for a malformed instanceUrl", async () => {
 			const result = await handleSearchInstanceApps({
-				instanceUrl: "dev12345",
+				instanceUrl: "acme",
 				query: "incident"
 			});
 
 			expect(result.isError).toBe(true);
 			expect(result.content[0].text).toContain("Invalid instanceUrl");
-			expect(global.fetch).not.toHaveBeenCalled();
-			expect(mockExec).not.toHaveBeenCalled();
+			expect(mockPeek).not.toHaveBeenCalled();
+			expect(mockCapture).not.toHaveBeenCalled();
 			expect(request).not.toHaveBeenCalled();
 		});
 
@@ -406,16 +368,14 @@ describe("handleSearchInstanceApps", () => {
 
 			expect(result.isError).toBe(true);
 			expect(result.content[0].text).toContain("query");
-			expect(global.fetch).not.toHaveBeenCalled();
+			expect(mockPeek).not.toHaveBeenCalled();
 			expect(request).not.toHaveBeenCalled();
 		});
 	});
 
 	describe("unreadable local store", () => {
-		it("reports an unreachable store as an explicit error, not as missing credentials", async () => {
-			(global.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(
-				new Error("connect ECONNREFUSED 127.0.0.1:9999")
-			);
+		it("reports an unreadable store as an explicit error, not as missing credentials", async () => {
+			mockPeek.mockRejectedValue(new Error("credential metadata unreadable: EACCES"));
 
 			const result = await handleSearchInstanceApps({
 				instanceUrl: INSTANCE,
@@ -423,29 +383,9 @@ describe("handleSearchInstanceApps", () => {
 			});
 
 			expect(result).toHaveProperty("isError", true);
-			expect(result.content[0].text).toMatch(/credential store/i);
-			expect(result.content[0].text).toMatch(/ECONNREFUSED/);
+			expect(result.content[0].text).toMatch(/EACCES/);
 			expect(request).not.toHaveBeenCalled();
-			expect(mockExec).not.toHaveBeenCalled();
-		});
-
-		it("asks for an upgrade when the store answers an unsupported contract", async () => {
-			mockBulk(
-				storeResponse(503, {
-					success: false,
-					error: { code: "unsupported_schema", storeSchemaVersion: 1 }
-				})
-			);
-
-			const result = await handleSearchInstanceApps({
-				instanceUrl: INSTANCE,
-				query: "incident"
-			});
-
-			expect(result).toHaveProperty("isError", true);
-			expect(result.content[0].text).toMatch(/Unsupported companion credential-store contract/);
-			expect(result.content[0].text).toMatch(/Upgrade the companion and servicenow-mcp/);
-			expect(request).not.toHaveBeenCalled();
+			expect(mockCapture).not.toHaveBeenCalled();
 		});
 	});
 });

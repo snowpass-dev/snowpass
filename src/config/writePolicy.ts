@@ -34,15 +34,15 @@ function list(raw: string | undefined): string[] {
 /** Reads process.env on every call: tests and long-running HTTP servers can flip it. */
 export function getWritePolicy(): WritePolicy {
 	return {
-		writeEnabled: process.env.SNC_WRITE_ENABLED !== "false",
-		scriptingEnabled: process.env.SNC_SCRIPTING_ENABLED !== "false",
-		tableDenylist: new Set(list(process.env.SNC_TABLE_DENYLIST)),
+		writeEnabled: process.env.SNOWPASS_WRITE_ENABLED !== "false",
+		scriptingEnabled: process.env.SNOWPASS_SCRIPTING_ENABLED !== "false",
+		tableDenylist: new Set(list(process.env.SNOWPASS_TABLE_DENYLIST)),
 		fieldDenylist: new Set([
 			...BUILTIN_FIELD_DENYLIST,
-			...list(process.env.SNC_FIELD_DENYLIST)
+			...list(process.env.SNOWPASS_FIELD_DENYLIST)
 		]),
-		scopePrefixes: list(process.env.SNC_WRITE_SCOPE_PREFIX),
-		auditEnabled: process.env.SNC_AUDIT_ENABLED !== "false",
-		auditLogPath: process.env.SNC_AUDIT_LOG
+		scopePrefixes: list(process.env.SNOWPASS_WRITE_SCOPE_PREFIX),
+		auditEnabled: process.env.SNOWPASS_AUDIT_ENABLED !== "false",
+		auditLogPath: process.env.SNOWPASS_AUDIT_LOG
 	};
 }

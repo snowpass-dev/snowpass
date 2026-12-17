@@ -94,5 +94,6 @@ export async function handleGetTableAcls(args: {
 
 export const getTableAclsEntry = defineTool({
 	definition: tableAclsTool,
-	handle: handleGetTableAcls
+	handle: handleGetTableAcls,
+	telemetry: { kind: "table", arg: "table" }
 });

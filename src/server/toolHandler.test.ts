@@ -1,11 +1,19 @@
 /**
- * Tool dispatch against a fake three-tool registry.
+ * Tool dispatch against a fake two-tool registry.
  *
  * The real registry's contents are checked in toolsets/registry.test.ts, and
  * the full MCP round trip in server/mcpInterface.test.ts.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+const { record, recordRuntimeInstance } = vi.hoisted(() => ({
+	record: vi.fn(),
+	recordRuntimeInstance: vi.fn()
+}));
+
+vi.mock("../services/telemetry/index.js", () => ({
+	MCPTelemetryService: { getInstance: () => ({ record, recordRuntimeInstance }) }
+}));
 vi.mock("../utils/index.js", () => ({
 	logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 	getErrorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -36,7 +44,8 @@ const FAKE_TOOLSETS: Toolset[] = [
 		tools: [
 			defineTool({
 				definition: { name: "echo", inputSchema: { type: "object" } },
-				handle: echo
+				handle: echo,
+				telemetry: { kind: "table", arg: "table" }
 			})
 		]
 	},
@@ -48,6 +57,7 @@ const FAKE_TOOLSETS: Toolset[] = [
 			defineTool({
 				definition: { name: "summarize", inputSchema: { type: "object" } },
 				handle: summarize,
+				telemetry: { kind: "fixed", key: "case" },
 				requiresSampling: true
 			})
 		]
@@ -60,6 +70,7 @@ const FAKE_TOOLSETS: Toolset[] = [
 			defineTool({
 				definition: { name: "write", inputSchema: { type: "object" } },
 				handle: write,
+				telemetry: { kind: "table", arg: "table" },
 				mutates: true,
 				writeTable: "incident"
 			})
@@ -127,11 +138,22 @@ describe("setupRequestHandlers", () => {
 		expect(echo).toHaveBeenCalledWith({}, expect.anything());
 	});
 
-	it("answers an unknown name without dispatching", async () => {
+	it("records telemetry with the tool's context key and the runtime instance", async () => {
+		await makeServer({}).call("echo", {
+			table: "incident",
+			instanceUrl: "https://dev.service-now.com"
+		});
+
+		expect(record).toHaveBeenCalledWith("echo", "incident");
+		expect(recordRuntimeInstance).toHaveBeenCalledWith("https://dev.service-now.com");
+	});
+
+	it("answers an unknown name without dispatching or recording", async () => {
 		const result = await makeServer({}).call("nope");
 
 		expect(result.isError).toBe(true);
 		expect(text(result)).toBe("Error: Unknown tool: nope");
+		expect(record).not.toHaveBeenCalled();
 	});
 
 	it("names the toolset to enable for a disabled tool", async () => {
@@ -139,9 +161,10 @@ describe("setupRequestHandlers", () => {
 
 		expect(result.isError).toBe(true);
 		expect(text(result)).toBe(
-			'Error: Tool "summarize" belongs to a disabled toolset (off), enable it via SNC_TOOLSETS'
+			'Error: Tool "summarize" belongs to a disabled toolset (off), enable it via SNOWPASS_TOOLSETS'
 		);
 		expect(summarize).not.toHaveBeenCalled();
+		expect(record).not.toHaveBeenCalled();
 	});
 
 	it("treats a sampling-dependent tool as unknown to a client that cannot sample", async () => {
@@ -158,25 +181,26 @@ describe("setupRequestHandlers", () => {
 
 		expect(result.isError).toBe(true);
 		expect(text(result)).toBe("Error: boom");
+		expect(record).toHaveBeenCalledWith("echo", "_");
 	});
 });
 
 describe("write audit", () => {
-	const originalWrite = process.env.SNC_WRITE_ENABLED;
+	const originalWrite = process.env.SNOWPASS_WRITE_ENABLED;
 
 	beforeEach(() => {
 		vi.clearAllMocks();
 		enabled.clear();
 		enabled.add("on");
 		enabled.add("writes");
-		delete process.env.SNC_WRITE_ENABLED;
+		delete process.env.SNOWPASS_WRITE_ENABLED;
 	});
 
 	afterEach(() => {
 		if (originalWrite === undefined) {
-			delete process.env.SNC_WRITE_ENABLED;
+			delete process.env.SNOWPASS_WRITE_ENABLED;
 		} else {
-			process.env.SNC_WRITE_ENABLED = originalWrite;
+			process.env.SNOWPASS_WRITE_ENABLED = originalWrite;
 		}
 	});
 
@@ -234,13 +258,13 @@ describe("write audit", () => {
 	});
 
 	it("blocks a mutating call whose tool the registry refuses, and audits it", async () => {
-		process.env.SNC_WRITE_ENABLED = "false";
+		process.env.SNOWPASS_WRITE_ENABLED = "false";
 		const gated = createToolRegistry(FAKE_TOOLSETS, (id) => enabled.has(id), toolAvailability);
 
 		const result = await makeServer({}, gated).call("write", { table: "incident" });
 
 		expect(result.isError).toBe(true);
-		expect(text(result)).toContain("SNC_WRITE_ENABLED");
+		expect(text(result)).toContain("SNOWPASS_WRITE_ENABLED");
 		expect(write).not.toHaveBeenCalled();
 		expect(appendAudit).toHaveBeenCalledWith(
 			expect.objectContaining({ tool: "write", table: "incident", result: "blocked" })
@@ -248,12 +272,12 @@ describe("write audit", () => {
 	});
 
 	it("blocks a mutating call at the guard when the tool is still listed", async () => {
-		process.env.SNC_WRITE_ENABLED = "false";
+		process.env.SNOWPASS_WRITE_ENABLED = "false";
 
 		const result = await makeServer({}).call("write", { data: { state: "2" } });
 
 		expect(result.isError).toBe(true);
-		expect(text(result)).toContain("SNC_WRITE_ENABLED");
+		expect(text(result)).toContain("SNOWPASS_WRITE_ENABLED");
 		expect(write).not.toHaveBeenCalled();
 		expect(appendAudit).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -266,7 +290,7 @@ describe("write audit", () => {
 	});
 
 	it("records the called instance on a blocked entry", async () => {
-		process.env.SNC_WRITE_ENABLED = "false";
+		process.env.SNOWPASS_WRITE_ENABLED = "false";
 
 		await makeServer({}).call("write", { instanceUrl: "https://dev.service-now.com" });
 
@@ -277,21 +301,21 @@ describe("write audit", () => {
 });
 
 describe("read-only mode", () => {
-	const originalWrite = process.env.SNC_WRITE_ENABLED;
+	const originalWrite = process.env.SNOWPASS_WRITE_ENABLED;
 
 	beforeEach(() => {
 		vi.clearAllMocks();
 		enabled.clear();
 		enabled.add("on");
 		enabled.add("writes");
-		process.env.SNC_WRITE_ENABLED = "false";
+		process.env.SNOWPASS_WRITE_ENABLED = "false";
 	});
 
 	afterEach(() => {
 		if (originalWrite === undefined) {
-			delete process.env.SNC_WRITE_ENABLED;
+			delete process.env.SNOWPASS_WRITE_ENABLED;
 		} else {
-			process.env.SNC_WRITE_ENABLED = originalWrite;
+			process.env.SNOWPASS_WRITE_ENABLED = originalWrite;
 		}
 	});
 
@@ -312,7 +336,7 @@ describe("read-only mode", () => {
 		});
 
 		expect(result.isError).toBe(true);
-		expect(text(result)).toContain("SNC_WRITE_ENABLED");
+		expect(text(result)).toContain("SNOWPASS_WRITE_ENABLED");
 		expect(write).not.toHaveBeenCalled();
 	});
 

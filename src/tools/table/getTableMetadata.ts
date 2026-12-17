@@ -54,5 +54,6 @@ export async function handleGetTableMetadata(args: { table: string; instanceUrl?
 
 export const getTableMetadataEntry = defineTool({
 	definition: tableMetadataTool,
-	handle: handleGetTableMetadata
+	handle: handleGetTableMetadata,
+	telemetry: { kind: "table", arg: "table" }
 });

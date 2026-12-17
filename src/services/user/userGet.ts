@@ -1,21 +1,25 @@
 import { requestJson } from "../../utils/jsonRequest.js";
 import { withAuthRetry } from "../../auth/index.js";
-import { createSysUserLookup, resolveManagementChain } from "../../utils/managementChain.js";
+import {
+	getMgmtFieldsCsv,
+	parseManagementChain,
+	stripMgmtLevelFields
+} from "../../utils/managementChain.js";
 
-/** sys_user enrichment fields; `manager` is where the management chain walk starts. */
 const DEFAULT_ENRICHMENT_FIELDS =
-	"name,user_name,email,employee_number,mobile_phone,location,city,time_zone,country,department,company,manager,title";
+	"name,user_name,email,employee_number,mobile_phone,location,city,time_zone,country,department,company,manager,u_type,title";
 
 /**
  * Get the currently authenticated user from any ServiceNow instance.
  *
  * Uses the standard `/api/now/ui/user/current_user` endpoint and enriches the
- * result with `sys_user` fields.
+ * result with `sys_user` fields — display values on, matching the other user-context
+ * get_me variants, minus the hardcoded instance.
  *
- * @param includeManagementChain - Walk the `manager` reference chain and add it
- *                                 as `management_chain` (default true)
+ * @param includeManagementChain - Append u_mgmt_level* fields and parse them
+ *                                 into `management_chain` (default true)
  * @param instanceUrl - Optional. Origin URL of the target instance; when set,
- *                      credentials are read from the companion's credential store.
+ *                      credentials come from the local browser-SSO credential store.
  * @returns Enriched current-user record
  */
 export async function getCurrentUser(
@@ -44,10 +48,16 @@ export async function getCurrentUser(
 		throw new Error("Failed to retrieve current user information");
 	}
 
+	// Build the fields list for sys_user enrichment
+	let fields = DEFAULT_ENRICHMENT_FIELDS;
+	if (includeManagementChain) {
+		fields += `,${getMgmtFieldsCsv()}`;
+	}
+
 	const detailsResponse = await withAuthRetry(instanceUrl, async ({ baseUrl, authHeaders }) => {
 		const url = new URL("/api/now/table/sys_user", baseUrl);
 		url.searchParams.set("sysparm_query", `sys_id=${currentData.user_sys_id}`);
-		url.searchParams.set("sysparm_fields", DEFAULT_ENRICHMENT_FIELDS);
+		url.searchParams.set("sysparm_fields", fields);
 		url.searchParams.set("sysparm_display_value", "true");
 		url.searchParams.set("sysparm_limit", "1");
 		return requestJson(url.toString(), {
@@ -70,11 +80,8 @@ export async function getCurrentUser(
 		let enriched = { ...currentData, ...userDetails[0] };
 
 		if (includeManagementChain) {
-			const chain = await resolveManagementChain(
-				enriched,
-				createSysUserLookup((params) => getUsers(params, instanceUrl))
-			);
-			enriched = { ...enriched, ...chain };
+			const chain = parseManagementChain(enriched);
+			enriched = { ...stripMgmtLevelFields(enriched), ...chain };
 		}
 
 		return enriched;

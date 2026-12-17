@@ -1,9 +1,16 @@
 /**
  * Pre-flight checks for the session_timeout_one_day prompt arguments.
  *
- * Runs in prompts/get before the prompt text is returned, so unusable
- * arguments are refused without the instructions ever reaching the model.
+ * Runs in prompts/get before the prompt text is returned, so a request with
+ * unusable arguments is refused without the instructions ever reaching the
+ * model. The prompt text repeats the shared-instance warning as a backstop.
  */
+
+/** The configured origins the arguments are checked against. */
+export interface SessionTimeoutTargets {
+	/** SNOWPASS_BASE_URL, the instance used when instance_url is omitted. */
+	baseUrl: string;
+}
 
 /** A refusal of the prompt arguments. The message is safe to show to the caller. */
 export class PromptArgumentError extends Error {
@@ -25,11 +32,21 @@ function originOrNull(raw: string): string | null {
 }
 
 /** Throws PromptArgumentError when the arguments are unusable. */
-export function validateSessionTimeoutArguments(args: PromptArguments): void {
+export function validateSessionTimeoutArguments(
+	args: PromptArguments,
+	targets: SessionTimeoutTargets
+): void {
 	const requested = args.instance_url?.trim();
-	if (requested && !originOrNull(requested)) {
+	if (requested) {
+		const origin = originOrNull(requested);
+		if (!origin) {
+			throw new PromptArgumentError(
+				"instance_url must be an http or https URL, for example https://<host>.service-now.com."
+			);
+		}
+	} else if (!targets.baseUrl) {
 		throw new PromptArgumentError(
-			"instance_url must be an http or https URL, for example https://<host>.service-now.com."
+			"instance_url was omitted and no SNOWPASS_BASE_URL is configured, so there is no target instance."
 		);
 	}
 

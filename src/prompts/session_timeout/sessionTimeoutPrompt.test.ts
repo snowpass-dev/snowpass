@@ -54,16 +54,15 @@ describe("session timeout prompt content", () => {
 
 	it("includes the life_span and guest-memory warnings", () => {
 		expect(sessionTimeoutPrompt).toMatch(/life_span/);
-		expect(sessionTimeoutPrompt).toMatch(/guest session memory/);
+		expect(sessionTimeoutPrompt).toMatch(/PRB1985070/);
 	});
 
-	it("requires a confirmed non-production target at the top of the prompt", () => {
-		const stopIndex = sessionTimeoutPrompt.indexOf("STOP: only run this on a non-production instance");
+	it("forbids use on shared or production instances at the top of the prompt", () => {
+		const stopIndex = sessionTimeoutPrompt.indexOf("STOP: never run this on a shared or production");
 		const scopeIndex = sessionTimeoutPrompt.indexOf("## In-scope properties");
 		expect(stopIndex).toBeGreaterThan(-1);
 		expect(stopIndex).toBeLessThan(scopeIndex);
-		expect(sessionTimeoutPrompt).toMatch(/production or shared instance/);
-		expect(sessionTimeoutPrompt).toContain("get_instance_info");
+		expect(sessionTimeoutPrompt).toMatch(/must never be performed on a shared or production ServiceNow instance/);
 	});
 
 	it("writes only with update_table_record and stops on the first failed write", () => {

@@ -1,8 +1,8 @@
 /**
- * Table Relationship Diagram prompt
+ * ARB (Architecture Review Board) Document Prompt for Table Relationship Diagrams
  *
  * This prompt guides the agent to generate a document that visualizes and describes
- * relationships between ServiceNow tables, e.g. for an architecture review.
+ * relationships between ServiceNow tables for Architecture Review Board documentation.
  */
 
 export const arbDocPrompt = `

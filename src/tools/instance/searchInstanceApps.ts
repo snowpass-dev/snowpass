@@ -2,7 +2,7 @@ import { Tool } from "@modelcontextprotocol/server";
 import { logger } from "@utils/index.js";
 import { getErrorMessage } from "@utils/error.js";
 import { createToolResponse, handleServiceNowError } from "@utils/toolHelpers.js";
-import { originOf, peekStoredInstanceStatus, type PeekOptions } from "@auth/instanceCredentials.js";
+import { originOf, peekStoredInstanceStatus } from "@auth/instanceCredentials.js";
 import { searchInstanceApps } from "@services/instance/index.js";
 import {
 	canContactInstance,
@@ -37,7 +37,7 @@ export const searchInstanceAppsTool: Tool = {
 				// Origin URL with optional trailing slash, same tolerance as the shared fragment.
 				pattern: "^https?://[^/?#]+/?$",
 				description:
-					"Origin URL of the ServiceNow instance to search (e.g., 'https://your-instance.service-now.com'). " +
+					"Origin URL of the ServiceNow instance to search (e.g., 'https://acme.service-now.com'). " +
 					"Required — this tool always targets one named instance."
 			},
 			query: {
@@ -52,20 +52,10 @@ export const searchInstanceAppsTool: Tool = {
 	}
 };
 
-/** Peek reads are short — the credential server is a localhost endpoint. */
-const PEEK_TIMEOUT_MS = 5000;
-
-function peekOptions(): PeekOptions {
-	return {
-		// The port comes from companion discovery (SNC_COMPANION_URL/PORT, endpoint.json).
-		timeoutMs: PEEK_TIMEOUT_MS
-	};
-}
-
 /**
  * Handle the search_instance_apps tool.
  *
- * Always peek-only up front: one schema-v3 bulk metadata read (filtered to the
+ * Always peek-only up front: one schema-v2 bulk metadata read (filtered to the
  * requested origin in memory) answers whether the instance can be contacted
  * BEFORE any request goes out, so an instance with no usable credentials gets
  * an immediate hint — the browser-auth flow (up to 60s) is never opened and
@@ -90,9 +80,9 @@ export async function handleSearchInstanceApps(args?: { instanceUrl?: string; qu
 
 	let preflight: CredentialPreflight;
 	try {
-		preflight = classifyCredentialStatus(await peekStoredInstanceStatus(origin, peekOptions()));
+		preflight = classifyCredentialStatus(await peekStoredInstanceStatus(origin));
 	} catch (error) {
-		logger.error("Failed to read schema-v3 credential status", { instanceUrl: origin, error });
+		logger.error("Failed to read credential status", { instanceUrl: origin, error });
 		return createToolResponse(null, getErrorMessage(error));
 	}
 
@@ -115,5 +105,6 @@ export async function handleSearchInstanceApps(args?: { instanceUrl?: string; qu
 
 export const searchInstanceAppsEntry = defineTool({
 	definition: searchInstanceAppsTool,
-	handle: handleSearchInstanceApps
+	handle: handleSearchInstanceApps,
+	telemetry: { kind: "fixed", key: "instance" }
 });

@@ -1,6 +1,6 @@
-# ServiceNow MCP Tools
+# Snowpass Tools
 
-This directory contains the tools provided by the ServiceNow MCP server. These tools enable AI models to interact with ServiceNow instances through the Model Context Protocol (MCP).
+This directory contains the tools provided by Snowpass. These tools enable AI models to interact with ServiceNow instances through the Model Context Protocol (MCP).
 
 ## Table of Contents
 - [Available Tools](#available-tools)
@@ -58,7 +58,7 @@ tools/
 
 ## Creating and Implementing Tools
 
-This section provides a comprehensive guide to creating and implementing tools for the ServiceNow MCP server.
+This section provides a comprehensive guide to creating and implementing tools for Snowpass.
 
 ### Tool Implementation Pattern
 
@@ -160,18 +160,19 @@ export async function handleYourToolName(args: { table: string; limit?: number }
 
 #### 3. Export an Entry and Register It
 
-In the tool file, tie the definition and handler together:
+In the tool file, tie the definition and handler together with a telemetry declaration:
 
 ```typescript
 import { defineTool } from '../../toolsets/types.js';
 
 export const yourToolNameEntry = defineTool({
   definition: yourToolNameTool,
-  handle: handleYourToolName // called as (args, ctx)
+  handle: handleYourToolName, // called as (args, ctx)
+  telemetry: { kind: 'table', arg: 'table' } // or { kind: 'fixed', key } / { kind: 'none' }
 });
 ```
 
-Then add the entry to the `tools` array of the category's toolset in its index.ts. That is the only other edit: listing and dispatch come from the entry.
+Then add the entry to the `tools` array of the category's toolset in its index.ts. That is the only other edit: listing, dispatch and telemetry come from the entry.
 
 ```typescript
 // In your category's index.ts file (e.g., table/index.ts)

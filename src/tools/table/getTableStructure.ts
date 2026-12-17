@@ -69,5 +69,6 @@ export async function handleGetTableStructure(args: { table: string; instanceUrl
 
 export const getTableStructureFromDataEntry = defineTool({
 	definition: tableStructureTool,
-	handle: handleGetTableStructure
+	handle: handleGetTableStructure,
+	telemetry: { kind: "table", arg: "table" }
 });

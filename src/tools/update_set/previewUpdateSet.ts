@@ -42,5 +42,6 @@ export async function handlePreviewUpdateSet(args: { sys_id: string; instanceUrl
 
 export const previewUpdateSetEntry = defineTool({
 	definition: previewUpdateSetTool,
-	handle: handlePreviewUpdateSet
+	handle: handlePreviewUpdateSet,
+	telemetry: { kind: "fixed", key: "update_set" }
 });

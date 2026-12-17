@@ -18,7 +18,7 @@ vi.mock("../../utils/index.js", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -28,7 +28,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));

@@ -22,9 +22,17 @@ yarn-error.log*
 # Editor/IDE
 .vscode/
 .idea/
+.windsurf/plans
 *.sublime-workspace
 *.sublime-project
 *.code-workspace
+
+# Agentic ignores
+.omc/
+opencode.json
+opencode.jsonc
+.opencode/
+.omo/
 
 # Misc ignores
 brag-output/
@@ -57,8 +65,7 @@ Desktop.ini
 
 # verification run evidence (skill: verify-change)
 .verify/
+
+# local analysis artifacts
 graphify-out/
-.claude/settings.local.json
-__pycache__/
-scripts/site/tools.json
-dist-artifacts/
+review/

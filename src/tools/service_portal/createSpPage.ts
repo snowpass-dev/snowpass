@@ -78,5 +78,6 @@ export async function handleCreateSpPage(args: {
 export const createSpPageEntry = defineTool({
 	definition: createSpPageTool,
 	handle: handleCreateSpPage,
+	telemetry: { kind: "fixed", key: "page" },
 	mutates: true
 });

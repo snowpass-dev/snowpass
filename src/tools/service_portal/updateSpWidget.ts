@@ -46,5 +46,6 @@ export async function handleUpdateSpWidget(args: {
 export const updateSpWidgetEntry = defineTool({
 	definition: updateSpWidgetTool,
 	handle: handleUpdateSpWidget,
+	telemetry: { kind: "fixed", key: "widget" },
 	mutates: true
 });

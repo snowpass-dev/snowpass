@@ -13,7 +13,7 @@ import { withAuthRetry } from "../../auth/index.js";
  * @param params - Optional query parameters
  * @param returnHeaders - Whether to return response headers
  * @param instanceUrl - Optional. Origin URL of the target instance; when set,
- *                     credentials are read from the companion's credential store.
+ *                     credentials come from the local browser-SSO credential store.
  * @returns The API response data and optionally headers
  */
 export async function getTableRecords(

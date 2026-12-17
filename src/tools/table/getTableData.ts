@@ -17,7 +17,7 @@ export const tableDataTool: Tool = {
 		"Get records from any table on any ServiceNow instance, with deterministic pagination and ordering: " +
 		"`offset`/`limit` (default 20, max 100) plus `order_by` + `order_dir`, and response `meta` " +
 		"(`returned`, `offset`, `limit`, `hasMore`, `nextOffset`) telling you how to fetch the next page. " +
-		"**USE THIS TOOL whenever the user mentions a specific instance by name** (e.g., 'dev12345', 'mycompany-dev', any subdomain of service-now.com) — pass `instanceUrl=https://<instance>.service-now.com`. Works with ANY table, including: incident, change_request, problem, sn_customerservice_case, sys_user, kb_knowledge, sc_request, etc. " +
+		"**USE THIS TOOL whenever the user mentions a specific instance by name** (e.g., 'acme', 'dev123456', 'mycompany-dev', any subdomain of service-now.com) — pass `instanceUrl=https://<instance>.service-now.com`. Works with ANY table, including: incident, change_request, problem, sn_customerservice_case, sys_user, kb_knowledge, sc_request, etc. " +
 		"If `instanceUrl` is omitted, falls back to the default instance configured at startup.",
 	inputSchema: {
 		type: "object",
@@ -93,5 +93,6 @@ export async function handleGetTableData(args: {
 
 export const getTableDataEntry = defineTool({
 	definition: tableDataTool,
-	handle: handleGetTableData
+	handle: handleGetTableData,
+	telemetry: { kind: "table", arg: "table" }
 });

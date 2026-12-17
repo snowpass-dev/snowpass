@@ -99,5 +99,6 @@ export async function handleCreateSpWidget(args: {
 export const createSpWidgetEntry = defineTool({
 	definition: createSpWidgetTool,
 	handle: handleCreateSpWidget,
+	telemetry: { kind: "fixed", key: "widget" },
 	mutates: true
 });

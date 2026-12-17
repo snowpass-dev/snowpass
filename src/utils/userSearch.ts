@@ -1,9 +1,10 @@
 /**
- * Helpers shared by the identity tools (get_me / get_user). Nothing here
- * imports a credential service — each tool passes in its service function.
+ * Lane-neutral helpers shared by the identity tools (get_me / get_user and
+ * their instance-specific variants, when present). Nothing here imports the credential store —
+ * each tool passes in the service function for its own lane.
  */
 import { buildListParams, type NormalizedPagination } from "./pagination.js";
-import { createSysUserLookup, resolveManagementChains } from "./managementChain.js";
+import { getMgmtFieldsCsv, parseManagementChain, stripMgmtLevelFields } from "./managementChain.js";
 
 const DEFAULT_USER_FIELDS =
 	"sys_id,name,email,user_name,title,department,manager,location,phone,active";
@@ -80,11 +81,10 @@ export function sanitizeQueryValue(value: string): string {
 
 /**
  * Run a sys_user search: build the query and page params, fetch through the
- * caller's fetcher, and resolve each user's management chain (by walking the
- * `manager` reference) when requested.
+ * caller's lane, and parse the management chain when requested.
  *
  * @param args - User search arguments
- * @param fetchUsers - The sys_user fetch to run
+ * @param fetchUsers - Lane-specific sys_user fetch
  * @returns Matching users and the page info for formatListResponse
  */
 export async function searchUsers(
@@ -104,12 +104,9 @@ export async function searchUsers(
 
 	let processedFields = fields && fields.trim() !== "" ? fields.trim() : DEFAULT_USER_FIELDS;
 
-	// The chain walk starts from `manager`; request it if the caller's fields omit it
-	// and drop it again afterwards so the response carries only what was asked for.
-	const requestedFields = processedFields.split(",").map((f) => f.trim());
-	const addedManagerField = includeManagementChain && !requestedFields.includes("manager");
-	if (addedManagerField) {
-		processedFields += ",manager";
+	// Append management chain fields when requested
+	if (includeManagementChain) {
+		processedFields += `,${getMgmtFieldsCsv()}`;
 	}
 
 	let query = `nameLIKE${sanitizeQueryValue(name)}`;
@@ -127,13 +124,11 @@ export async function searchUsers(
 	});
 	let data = await fetchUsers(params);
 
-	// Enrich each user record with its resolved management chain
+	// Enrich each user record with parsed management chain
 	if (includeManagementChain && Array.isArray(data)) {
-		const chains = await resolveManagementChains(data, createSysUserLookup(fetchUsers));
-		data = data.map((user: Record<string, any>, index) => {
-			const enriched: Record<string, any> = { ...user, ...chains[index] };
-			if (addedManagerField) delete enriched.manager;
-			return enriched;
+		data = data.map((user: Record<string, any>) => {
+			const chain = parseManagementChain(user);
+			return { ...stripMgmtLevelFields(user), ...chain };
 		});
 	}
 

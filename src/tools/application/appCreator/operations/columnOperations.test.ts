@@ -69,7 +69,7 @@ describe("handleColumnAddition", () => {
 			waitForCompletion: true,
 			pollEveryMs: 500,
 			timeoutMs: 30000,
-			instanceUrl: "https://dev12345.service-now.com"
+			instanceUrl: "https://acme.service-now.com"
 		} as any);
 
 		expect(performAppCreatorAction).toHaveBeenCalledWith({
@@ -80,7 +80,7 @@ describe("handleColumnAddition", () => {
 			waitForCompletion: true,
 			pollEveryMs: 500,
 			timeoutMs: 30000,
-			instanceUrl: "https://dev12345.service-now.com"
+			instanceUrl: "https://acme.service-now.com"
 		});
 		expect(result).toBe(serviceResult);
 	});

@@ -1,24 +1,52 @@
 #!/usr/bin/env node
 /**
- * ServiceNow MCP Server - main entry point.
+ * Snowpass - Main Entry Point
  *
- * With no subcommand this runs the MCP server (stdio by default). See
- * src/cli/main.ts for `companion ...`, `doctor`, `--version` and `--help`.
+ * This server provides MCP tools for interacting with ServiceNow instances.
  */
-import { runCli } from "./cli/main.js";
-import { sanitizeServerEnv } from "./config/env.js";
 
-// Unset optional plugin values arrive as "" or a literal "${user_config.x}":
-// treat them as absent everywhere (MCP server, companion, CLI, spawned children).
-sanitizeServerEnv(process.env);
+import { validateConfig } from "./config/index.js";
+import { logger } from "./utils/index.js";
+import { startServer, registerShutdownHandlers } from "./server/index.js";
 
-runCli(process.argv.slice(2)).then(
-	(code) => {
-		// Exit once stdout has drained (piped output would otherwise be cut).
-		if (code !== null) process.stdout.write("", () => process.exit(code));
-	},
-	(error) => {
-		console.error("servicenow-mcp failed:", error instanceof Error ? error.message : error);
+// Main function to start the MCP server
+async function main() {
+	try {
+		console.error("Starting Snowpass...");
+
+		// Validate configuration
+		console.error("Validating configuration...");
+		validateConfig();
+
+		// Register shutdown handlers
+		console.error("Registering shutdown handlers...");
+		registerShutdownHandlers();
+
+		// Start the server
+		console.error("Starting server...");
+		await startServer();
+
+		// Log startup message
+		console.error("Snowpass initialized");
+		logger.info("Snowpass initialized");
+	} catch (error) {
+		console.error("CRITICAL ERROR DURING STARTUP:");
+		console.error(error);
+		if (error instanceof Error) {
+			console.error("Error stack:", error.stack);
+		}
+		logger.error("Server failed to start", {
+			error:
+				error instanceof Error
+					? { message: error.message, stack: error.stack }
+					: String(error)
+		});
 		process.exit(1);
 	}
-);
+}
+
+// Start the server
+main().catch((error) => {
+	logger.error("Server failed to start", { error });
+	process.exit(1);
+});

@@ -50,5 +50,6 @@ export async function handleGetMe(args?: {
 
 export const getMeEntry = defineTool({
 	definition: getMeTool,
-	handle: handleGetMe
+	handle: handleGetMe,
+	telemetry: { kind: "fixed", key: "user" }
 });

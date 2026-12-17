@@ -14,13 +14,13 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
 		auth: {
 			type: "basic",
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -36,12 +36,12 @@ import { request } from "undici";
 import { resolveContext } from "../../auth/contextResolver.js";
 import { fetchInstanceProperties } from "./instanceInfo.js";
 
-const INSTANCE = "https://dev12345.service-now.com";
+const INSTANCE = "https://acme.service-now.com";
 
 const WAR = "glide-australia-02-11-2026__patch5w39-09-18-2026_09-23-2026_1511.zip";
 
 const PROPERTY_ROWS = [
-	{ name: "instance_name", value: "dev12345" },
+	{ name: "instance_name", value: "acme" },
 	{ name: "instance_id", value: "5a3e9f6493db7a50611eddd548373cae" },
 	{ name: "glide.buildtag.last", value: "glide-australia-02-11-2026__patch5w39-09-18-2026" },
 	{ name: "glide.builddate.last", value: "09-23-2026_1511" },
@@ -125,7 +125,7 @@ describe("fetchInstanceProperties", () => {
 		const properties = await fetchInstanceProperties(INSTANCE);
 
 		expect(properties).toEqual({
-			instanceName: "dev12345",
+			instanceName: "acme",
 			instanceId: "5a3e9f6493db7a50611eddd548373cae",
 			buildDate: "09-23-2026_1511",
 			buildTag: "glide-australia-02-11-2026__patch5w39-09-18-2026",
@@ -149,13 +149,13 @@ describe("fetchInstanceProperties", () => {
 
 	it("reports properties the instance did not return as null", async () => {
 		(request as Mock).mockResolvedValue(
-			createMockResponse({ body: { result: [{ name: "instance_name", value: "dev12345" }] } })
+			createMockResponse({ body: { result: [{ name: "instance_name", value: "acme" }] } })
 		);
 
 		const properties = await fetchInstanceProperties(INSTANCE);
 
 		expect(properties).toEqual({
-			instanceName: "dev12345",
+			instanceName: "acme",
 			instanceId: null,
 			buildDate: null,
 			buildTag: null,

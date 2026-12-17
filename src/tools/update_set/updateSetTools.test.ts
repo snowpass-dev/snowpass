@@ -73,6 +73,7 @@ describe("update_set toolset", () => {
 			"preview_update_set"
 		]);
 		for (const tool of updateSetToolset.tools) {
+			expect(tool.telemetry).toEqual({ kind: "fixed", key: "update_set" });
 			expect(tool.definition.inputSchema.properties).toHaveProperty("instanceUrl");
 		}
 	});

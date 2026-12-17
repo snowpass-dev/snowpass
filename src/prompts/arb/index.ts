@@ -1,15 +1,14 @@
 /**
- * Table Relationship Diagram prompt (architecture review document) - MCP Format
+ * ARB (Architecture Review Board) Document Prompt for Table Relationship Diagrams - MCP Format
  *
- * This file defines the table relationship diagram prompt in the Model Context Protocol format.
+ * This file defines the ARB document prompt in the Model Context Protocol format.
  */
 
 import { arbDocPrompt } from "./arbDocPrompt.js";
 
 export const arbDocPromptMcp = {
 	name: "arb_doc_generator",
-	description:
-		"Generates a table relationship diagram (mermaid ER diagram plus relationship table) for a set of ServiceNow tables, e.g. for an architecture review document",
+	description: "Generates Architecture Review Board (ARB) documentation for table relationships",
 	arguments: [
 		{
 			name: "table_names",
@@ -33,7 +32,7 @@ export const arbDocPromptMcp = {
 				arguments: {
 					table_names: ["incident", "sys_user", "cmdb_ci"]
 				},
-				description: "Generate a relationship diagram for incident, user and CI tables"
+				description: "Generate an ARB document for incident, user and CI relationships"
 			}
 		]
 	}

@@ -48,6 +48,7 @@ export async function handleCompleteUpdateSet(args: { sys_id: string; instanceUr
 export const completeUpdateSetEntry = defineTool({
 	definition: completeUpdateSetTool,
 	handle: handleCompleteUpdateSet,
+	telemetry: { kind: "fixed", key: "update_set" },
 	mutates: true,
 	writeGuard: "none"
 });

@@ -17,7 +17,7 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -27,7 +27,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -52,7 +52,7 @@ const MOCK_USERS = [
 		email: "john.doe@example.com",
 		user_name: "john.doe",
 		title: "Software Engineer",
-		manager: {
+		u_mgmt_level1: {
 			display_value: "Big Boss",
 			link: `${DEFAULT_INSTANCE}/sys_user?sys_id=beef01`
 		}
@@ -63,7 +63,7 @@ const MOCK_USERS = [
 		email: "john.smith@example.com",
 		user_name: "john.smith",
 		title: "Product Manager",
-		manager: {
+		u_mgmt_level1: {
 			display_value: "Big Boss",
 			link: `${DEFAULT_INSTANCE}/sys_user?sys_id=beef01`
 		}
@@ -144,7 +144,7 @@ describe("get_user tool", () => {
 			expect(getUserTool.description).toContain("instanceUrl");
 		});
 
-		it("requires name and exposes the lookup inputs plus instanceUrl", () => {
+		it("requires name and exposes the pinned-variant inputs plus instanceUrl", () => {
 			expect(getUserTool.inputSchema.required).toEqual(["name"]);
 			const props = getUserTool.inputSchema.properties as Record<string, unknown>;
 			expect(Object.keys(props).sort()).toEqual([
@@ -173,7 +173,7 @@ describe("get_user tool", () => {
 	});
 
 	describe("handleGetUser - defaults", () => {
-		it("sends nameLIKE with default pagination and resolves the management chain", async () => {
+		it("sends nameLIKE with default pagination and management chain fields", async () => {
 			(request as Mock).mockImplementation(mockSysUserInstance(MOCK_USERS));
 
 			const result = await handleGetUser({ name: "John" });
@@ -185,10 +185,7 @@ describe("get_user tool", () => {
 			expect(url.searchParams.get("sysparm_offset")).toBe("0");
 			expect(url.searchParams.get("sysparm_display_value")).toBe("true");
 			expect(url.searchParams.get("sysparm_fields")).toContain("sys_id");
-			expect(url.searchParams.get("sysparm_fields")).toContain("manager");
-			// One manager-chain lookup for the shared manager.
-			expect(request).toHaveBeenCalledTimes(2);
-			expect(new URL(callUrl(1)).searchParams.get("sysparm_query")).toBe("sys_idINbeef01");
+			expect(url.searchParams.get("sysparm_fields")).toContain("u_mgmt_level1");
 
 			const payload = await payloadOf(result);
 			expect(Array.isArray(payload.records)).toBe(true);
@@ -197,11 +194,11 @@ describe("get_user tool", () => {
 				"sys_id",
 				"user12345678901234567890123456"
 			);
-			// Enriched with the resolved management chain; the requested manager field stays.
+			// Enriched with the parsed management chain, raw mgmt fields stripped.
 			expect(payload.records[0].management_chain).toEqual([
 				{ level: 1, name: "Big Boss", sys_id: "beef01" }
 			]);
-			expect(payload.records[0].manager).toEqual(MOCK_USERS[0].manager);
+			expect(payload.records[0]).not.toHaveProperty("u_mgmt_level1");
 			expect(payload.meta).toMatchObject({ returned: 2, offset: 0, limit: 20 });
 		});
 
@@ -253,7 +250,7 @@ describe("get_user tool", () => {
 	});
 
 	describe("handleGetUser - include_management_chain off", () => {
-		it("skips the manager walk and keeps records untouched when disabled", async () => {
+		it("omits management chain fields and keeps records untouched when disabled", async () => {
 			(request as Mock).mockImplementation(mockSysUserInstance(MOCK_USERS));
 
 			const result = await handleGetUser({
@@ -261,12 +258,12 @@ describe("get_user tool", () => {
 				include_management_chain: false
 			});
 
-			// The search only; no manager-chain lookup.
-			expect(request).toHaveBeenCalledTimes(1);
+			const url = new URL(callUrl(0));
+			expect(url.searchParams.get("sysparm_fields")).not.toContain("u_mgmt_level1");
 
 			const payload = await payloadOf(result);
 			expect(payload.records[0]).not.toHaveProperty("management_chain");
-			expect(payload.records[0].manager).toEqual(MOCK_USERS[0].manager);
+			expect(payload.records[0].u_mgmt_level1).toEqual(MOCK_USERS[0].u_mgmt_level1);
 		});
 	});
 
@@ -289,14 +286,10 @@ describe("get_user tool", () => {
 			await handleGetUser({ name: "John", fields: "  sys_id,name  " });
 			await handleGetUser({ name: "John", fields: "" });
 
-			// Each search is followed by a manager-chain lookup; read the searches only.
-			const searches = (request as Mock).mock.calls
-				.map(([url]) => new URL(url as string).searchParams)
-				.filter((params) => params.get("sysparm_query")?.startsWith("nameLIKE"));
-			const first = searches[0]?.get("sysparm_fields") ?? "";
-			const second = searches[1]?.get("sysparm_fields") ?? "";
-			// manager is appended for the chain walk when custom fields omit it.
-			expect(first).toBe("sys_id,name,manager");
+			const first = new URL(callUrl(0)).searchParams.get("sysparm_fields") ?? "";
+			const second = new URL(callUrl(1)).searchParams.get("sysparm_fields") ?? "";
+			expect(first).toContain("sys_id,name");
+			expect(first).toContain("u_mgmt_level1");
 			expect(second).toContain("name");
 			expect(second).not.toMatch(/^\s*,/);
 		});

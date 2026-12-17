@@ -45,7 +45,7 @@ export function renderSessionTimeoutPrompt(args: PromptArguments): string {
 
 	const instanceLine = instanceUrl
 		? `\`${sanitizeCodeSpanValue(originOrRaw(instanceUrl))}\``
-		: "omitted — the instance configured through `SNC_BASE_URL` will be used";
+		: "omitted — the instance configured through `SNOWPASS_BASE_URL` will be used";
 
 	const block = [
 		"## Resolved arguments (from prompts/get)",

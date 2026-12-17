@@ -84,6 +84,7 @@ export async function handleExecuteBackgroundScript(args: {
 export const executeBackgroundScriptEntry = defineTool({
 	definition: executeBackgroundScriptTool,
 	handle: handleExecuteBackgroundScript,
+	telemetry: { kind: "fixed", key: "background_script" },
 	mutates: true,
 	writeGuard: "none",
 	requiresScripting: true

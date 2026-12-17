@@ -89,6 +89,7 @@ export async function handleSwitchUpdateSet(args: {
 export const switchUpdateSetEntry = defineTool({
 	definition: switchUpdateSetTool,
 	handle: handleSwitchUpdateSet,
+	telemetry: { kind: "fixed", key: "update_set" },
 	mutates: true,
 	writeGuard: "none"
 });

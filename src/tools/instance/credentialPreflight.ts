@@ -2,12 +2,12 @@
  * The shared peek-only credential preflight for the named-instance tools
  * (`get_instance_info`, `search_instance_apps`).
  *
- * One schema-v3 bulk metadata read answers whether a tool may contact an
+ * One schema-v2 bulk metadata read answers whether a tool may contact an
  * instance. The four states the store can express — origin absent, rejection
  * tombstone, present-unverified generation, present-verified generation — stay
  * distinct here instead of collapsing into one "authenticated" boolean:
  * presence, historical verification, and browser-auth recovery are independent
- * concepts.
+ * concepts (ADR-0002, and the `Credential lifecycle` glossary entry).
  *
  * Nothing in this module opens a browser, polls, or contacts ServiceNow.
  */
@@ -68,9 +68,8 @@ export function publicCredentialStatus(preflight: CredentialPreflight): {
 }
 
 const AUTHENTICATE_NOW =
-	`Authenticate first (reauthenticate_instance with this instanceUrl, or click the ` +
-	`"Connect to servicenow-mcp" button on that instance in the ServiceNow MCP ` +
-	`Connector browser extension), then retry.`;
+	`Authenticate first (reauthenticate_instance with this instanceUrl, or simply retry an ` +
+	`action tool — it opens the browser login automatically), then retry.`;
 
 const PEEK_ONLY_CLAUSE = `this tool is peek-only: no browser was opened and the instance was not contacted.`;
 
@@ -90,7 +89,7 @@ export function credentialRecoveryHint(
 		const rejected = preflight.status.lastVerification;
 		return (
 			`The instance rejected the stored credentials for ${origin} ` +
-			`(observed ${rejected?.observedAt}, HTTP ${rejected?.statusCode}) and the credential ` +
+			`(observed ${rejected?.at}, HTTP ${rejected?.statusCode}) and the credential ` +
 			`store has removed them — ${PEEK_ONLY_CLAUSE} ` +
 			`list_instances shows the same rejection until new credentials arrive. ` +
 			AUTHENTICATE_NOW

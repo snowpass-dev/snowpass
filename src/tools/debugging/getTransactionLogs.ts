@@ -165,5 +165,6 @@ export async function handleGetTransactionLogs(args: {
 
 export const getTransactionLogsEntry = defineTool({
 	definition: getTransactionLogsTool,
-	handle: handleGetTransactionLogs
+	handle: handleGetTransactionLogs,
+	telemetry: { kind: "fixed", key: "transaction_log" }
 });

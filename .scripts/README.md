@@ -2,9 +2,34 @@
 
 This directory contains automation scripts for development workflows.
 
-## copy-build-assets.mjs
+## create-worktree.sh
 
-Runs as part of `postbuild`. Copies the credential-store contract (`src/auth/contracts/credential-store-v3.json`) into `dist/auth/contracts/` so the built server can load it at runtime.
+Automates git worktree creation with automatic setup.
+
+### Usage
+
+```bash
+.scripts/create-worktree.sh -b <branch-name> <path>
+```
+
+### Example
+
+```bash
+# Create a new worktree for a feature branch
+.scripts/create-worktree.sh -b feature/new-tool ../feature-new-tool
+
+# Create a worktree from existing branch
+.scripts/create-worktree.sh dev/beta ../beta-worktree
+```
+
+### What it does
+
+1. Creates a git worktree at the specified path
+2. Copies `.env` file from the root workspace
+3. Runs `npm install` to install dependencies
+4. Runs `npm run build` to build the project
+
+This ensures each worktree is fully functional and ready for development immediately after creation.
 
 ## inspect.mjs
 
@@ -14,7 +39,7 @@ Opens the MCP Inspector web UI against this checkout's **source** (run through `
 
 ```bash
 npm run inspect
-SNC_TOOLSETS=table,instance npm run inspect   # override one value for this run
+SNOWPASS_TOOLSETS=table,instance npm run inspect        # override one value for this run
 ```
 
 ### Where the server env comes from
@@ -23,3 +48,4 @@ SNC_TOOLSETS=table,instance npm run inspect   # override one value for this run
 2. otherwise the `~/.claude.json` MCP entry whose args run this repo's `src/index.ts` (the same config Claude Code uses for the dev server)
 
 Shell variables with the same names override the file values. The env reaches the Inspector through a temp config file (mode `0600`, deleted on exit), so secrets never appear in `ps` output.
+

@@ -11,7 +11,7 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -21,7 +21,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -263,7 +263,7 @@ describe("tablePost", () => {
 
 			expect(result).toHaveProperty("result");
 			expect(result).toHaveProperty("headers");
-			expect(Array.isArray((result as { result: unknown[] }).result)).toBe(true);
+			expect(Array.isArray(result.result)).toBe(true);
 		});
 
 		it("should process records in batches of 50", async () => {

@@ -10,7 +10,7 @@ import { storyGenerationPrompt } from "../../prompts/story/storyGenPrompt.js";
 
 // Story Generator prompt resource
 export const storyGenPromptResource = {
-	uri: "prompt://servicenow-mcp/story/story_generator",
+	uri: "prompt://snowpass/story/story_generator",
 	name: "Story Generator",
 	description: "Generates story details for rm_story table in ServiceNow",
 	mimeType: "text/plain",

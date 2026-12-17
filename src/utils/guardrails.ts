@@ -7,7 +7,11 @@ import { getWritePolicy } from "../config/writePolicy.js";
 import type { RegisteredTool } from "../toolsets/types.js";
 
 export type GuardReason =
-	"write_disabled" | "scripting_disabled" | "table_denied" | "field_denied" | "scope_denied";
+	| "write_disabled"
+	| "scripting_disabled"
+	| "table_denied"
+	| "field_denied"
+	| "scope_denied";
 
 export type GuardResult =
 	| { ok: true; target: WriteTarget }
@@ -47,7 +51,7 @@ export function enforceToolGuard(tool: RegisteredTool, args: Record<string, unkn
 			ok: false,
 			reason: "write_disabled",
 			target,
-			message: `Write operations are disabled (SNC_WRITE_ENABLED=false). "${tool.definition.name}" changes data; enable writes or use a read-only tool.`
+			message: `Write operations are disabled (SNOWPASS_WRITE_ENABLED=false). "${tool.definition.name}" changes data; enable writes or use a read-only tool.`
 		};
 	}
 	if (tool.requiresScripting && !policy.scriptingEnabled) {
@@ -55,7 +59,7 @@ export function enforceToolGuard(tool: RegisteredTool, args: Record<string, unkn
 			ok: false,
 			reason: "scripting_disabled",
 			target,
-			message: `Script execution is disabled (SNC_SCRIPTING_ENABLED=false). Enable scripting to use "${tool.definition.name}".`
+			message: `Script execution is disabled (SNOWPASS_SCRIPTING_ENABLED=false). Enable scripting to use "${tool.definition.name}".`
 		};
 	}
 
@@ -67,7 +71,7 @@ export function enforceToolGuard(tool: RegisteredTool, args: Record<string, unkn
 				ok: false,
 				reason: "table_denied",
 				target,
-				message: `Writes to "${table}" are blocked by SNC_TABLE_DENYLIST.`
+				message: `Writes to "${table}" are blocked by SNOWPASS_TABLE_DENYLIST.`
 			};
 		}
 		if (

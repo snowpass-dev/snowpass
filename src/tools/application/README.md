@@ -23,7 +23,7 @@ The `create_application` tool creates a new application using the ServiceNow Tem
   - Admin role: `{ name: 'admin', description: 'Admin role for the application' }`
   - User role: `{ name: 'user', description: 'User role for the application' }`
 - **Scope**: `scoped`
-- **Short Description**: If not provided, it will be generated as `Custom Application for [applicationName] [made using ServiceNow MCP server]`
+- **Short Description**: If not provided, it will be generated as `Custom Application for [applicationName] [made using Snowpass]`
 
 ### Example
 
@@ -52,7 +52,7 @@ The `create_application` tool creates a new application using the ServiceNow Tem
     }
   ],
   "scope": "scoped",
-  "shortDescription": "Human Resources Portal Application [made using ServiceNow MCP server]"
+  "shortDescription": "Human Resources Portal Application [made using Snowpass]"
 }
 ```
 
@@ -203,5 +203,5 @@ const result = await app_creator_table_operations({
 
 ## Browser Authentication
 
-Instance tools are not part of this toolset — see [`src/tools/instance/README.md`](../instance/README.md) for `list_instances` and `reauthenticate_instance`. Tools in this toolset accept the optional `instanceUrl` parameter and resolve credentials through the unified instance-credentials service ([`src/auth/README.md`](../../auth/README.md)).
+Instance tools are not part of this toolset — see [`src/tools/instance/README.md`](../instance/README.md) for `list_instances`, `authenticate_user_servicenow_internal`, and `refresh_connection`. Tools in this toolset accept the optional `instanceUrl` parameter and resolve credentials through the unified instance-credentials service ([`src/auth/README.md`](../../auth/README.md)).
 

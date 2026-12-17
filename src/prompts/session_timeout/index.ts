@@ -3,12 +3,12 @@ import { sessionTimeoutPrompt } from "./sessionTimeoutPrompt.js";
 export const sessionTimeoutPromptMcp = {
 	name: "session_timeout_one_day",
 	description:
-		"Reviews and sets ServiceNow session-lifetime timeout system properties to one day (1440 minutes). Intended for non-production instances. Reports planned changes unless apply is true.",
+		"Reviews and sets ServiceNow session-lifetime timeout system properties to one day (1440 minutes). Never use on a shared or production instance. Reports planned changes unless apply is true.",
 	arguments: [
 		{
 			name: "instance_url",
 			description:
-				"ServiceNow origin, e.g. https://<host>.service-now.com. Passed as instanceUrl on every generic tool call. Optional: if omitted, the instance configured through SNC_BASE_URL is used. Should be a non-production instance. Type: string.",
+				"ServiceNow origin, e.g. https://<host>.service-now.com. Passed as instanceUrl on every generic tool call. Optional: if omitted, the instance configured through SNOWPASS_BASE_URL is used. Must never be a shared or production instance. Type: string.",
 			required: false
 		},
 		{

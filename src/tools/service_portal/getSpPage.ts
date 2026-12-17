@@ -67,5 +67,6 @@ export async function handleGetSpPage(args: {
 
 export const getSpPageEntry = defineTool({
 	definition: getSpPageTool,
-	handle: handleGetSpPage
+	handle: handleGetSpPage,
+	telemetry: { kind: "fixed", key: "page" }
 });

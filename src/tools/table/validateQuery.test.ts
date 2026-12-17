@@ -9,7 +9,7 @@ vi.mock("undici", () => ({
 }));
 
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -43,8 +43,9 @@ describe("validateQuery tool", () => {
 			expect(validateQueryTool.description).toContain("never contacts");
 		});
 
-		it("should be a read-only tool", () => {
+		it("should be a read-only tool grouped under none", () => {
 			expect(validateQueryEntry.mutates).toBeUndefined();
+			expect(validateQueryEntry.telemetry).toEqual({ kind: "none" });
 		});
 	});
 

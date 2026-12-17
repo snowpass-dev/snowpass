@@ -37,5 +37,6 @@ export async function handleDeleteSpPage(args: { sys_id: string; instanceUrl?: s
 export const deleteSpPageEntry = defineTool({
 	definition: deleteSpPageTool,
 	handle: handleDeleteSpPage,
+	telemetry: { kind: "fixed", key: "page" },
 	mutates: true
 });

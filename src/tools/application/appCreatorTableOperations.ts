@@ -19,6 +19,7 @@ export { handleAppCreatorTableOperations };
 export const appCreatorTableOperationsEntry = defineTool({
 	definition: appCreatorTableOperationsTool,
 	handle: handleAppCreatorTableOperations,
+	telemetry: { kind: "fixed", key: "app" },
 	mutates: true,
 	writeGuard: "none"
 });

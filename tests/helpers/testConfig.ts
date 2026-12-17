@@ -6,15 +6,14 @@
  * Default test environment variables
  */
 export const TEST_ENV = {
-	SNC_BASE_URL: "https://test.service-now.com",
-	SNC_AUTH_TYPE: "basic",
-	SNC_USER: "test_user",
-	SNC_PASS: "test_password",
-	SNC_CLIENT_ID: "test_client_id",
-	SNC_CLIENT_SECRET: "test_client_secret",
-	SNC_ACCESS_TOKEN: "test_access_token",
-	SNC_REFRESH_TOKEN: "test_refresh_token",
-	SNC_COMPANION_PORT: "9999",
+	SNOWPASS_BASE_URL: "https://test.service-now.com",
+	SNOWPASS_AUTH_TYPE: "basic",
+	SNOWPASS_USER: "test_user",
+	SNOWPASS_PASS: "test_password",
+	SNOWPASS_CLIENT_ID: "test_client_id",
+	SNOWPASS_CLIENT_SECRET: "test_client_secret",
+	SNOWPASS_ACCESS_TOKEN: "test_access_token",
+	SNOWPASS_REFRESH_TOKEN: "test_refresh_token",
 	LOG_LEVEL: "error" // Minimize logging during tests
 };
 
@@ -38,21 +37,20 @@ export function clearTestEnv(): void {
 }
 
 /**
- * Get a mock SNC_CONFIG object for testing
+ * Get a mock SNOWPASS_CONFIG object for testing
  */
 export function getMockSncConfig(overrides: Partial<typeof TEST_ENV> = {}) {
 	const env = { ...TEST_ENV, ...overrides };
 	return {
-		baseUrl: env.SNC_BASE_URL,
-		username: env.SNC_USER,
-		password: env.SNC_PASS,
+		baseUrl: env.SNOWPASS_BASE_URL,
+		username: env.SNOWPASS_USER,
+		password: env.SNOWPASS_PASS,
 		auth: {
-			type: env.SNC_AUTH_TYPE,
-			clientId: env.SNC_CLIENT_ID,
-			clientSecret: env.SNC_CLIENT_SECRET,
-			accessToken: env.SNC_ACCESS_TOKEN,
-			refreshToken: env.SNC_REFRESH_TOKEN,
-			companionPort: env.SNC_COMPANION_PORT
+			type: env.SNOWPASS_AUTH_TYPE,
+			clientId: env.SNOWPASS_CLIENT_ID,
+			clientSecret: env.SNOWPASS_CLIENT_SECRET,
+			accessToken: env.SNOWPASS_ACCESS_TOKEN,
+			refreshToken: env.SNOWPASS_REFRESH_TOKEN
 		}
 	};
 }

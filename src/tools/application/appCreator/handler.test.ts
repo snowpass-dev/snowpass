@@ -195,19 +195,19 @@ describe("handleAppCreatorTableOperations", () => {
 				action: "add_acls",
 				table: "to_do",
 				addAcls: rawAcls,
-				instanceUrl: "https://dev12345.service-now.com"
+				instanceUrl: "https://acme.service-now.com"
 			})
 		);
 
 		expect(resolveAclRoles).toHaveBeenCalledWith(
 			rawAcls,
 			"x_snc_demo",
-			"https://dev12345.service-now.com"
+			"https://acme.service-now.com"
 		);
 		const passed = (handleAclAddition as Mock).mock.calls[0][0];
 		expect(passed.action).toBe("add_acls");
 		expect(passed.addAcls).toEqual(resolvedAcls);
-		expect(passed.instanceUrl).toBe("https://dev12345.service-now.com");
+		expect(passed.instanceUrl).toBe("https://acme.service-now.com");
 	});
 
 	it("should not call resolveAclRoles when addAcls is absent", async () => {

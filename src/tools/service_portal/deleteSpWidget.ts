@@ -37,5 +37,6 @@ export async function handleDeleteSpWidget(args: { sys_id: string; instanceUrl?:
 export const deleteSpWidgetEntry = defineTool({
 	definition: deleteSpWidgetTool,
 	handle: handleDeleteSpWidget,
+	telemetry: { kind: "fixed", key: "widget" },
 	mutates: true
 });

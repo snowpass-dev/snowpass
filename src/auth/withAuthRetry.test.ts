@@ -1,121 +1,59 @@
 /**
  * Unit tests for withAuthRetry.ts — the 401 auto-retry wrapper.
+ *
+ * The browser capture engine is mocked; the credential store is the real
+ * in-memory + temp-dir metadata implementation, so assertions are made on
+ * observable store state (tombstones, verification evidence), never on wire
+ * traffic.
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { withCompanionProtocol } from "../../tests/helpers/companionProtocol.js";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "fs";
+import os from "os";
+import path from "path";
 
-const mockConfig = vi.hoisted(() => ({
-	baseUrl: "https://test.service-now.com",
-	username: "test-user" as string | undefined,
-	password: "test-password" as string | undefined,
-	auth: {
-		type: "basic",
-		companionPort: "9999"
-	}
+const cfg = vi.hoisted(() => ({
+	baseUrl: "",
+	auth: { type: "browser" as string }
 }));
-vi.mock("../config/index.js", () => ({ SNC_CONFIG: mockConfig }));
 
-vi.mock("../utils/index.js", () => ({
-	logger: {
-		error: vi.fn(),
-		warn: vi.fn(),
-		info: vi.fn(),
-		debug: vi.fn()
-	}
+vi.mock("@config/index.js", () => ({ SNOWPASS_CONFIG: cfg }));
+
+vi.mock("@utils/index.js", () => ({
+	logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 }));
 
 const mockGetAuthHeaders = vi.fn();
-vi.mock("./AuthService.js", () => ({
+vi.mock("@auth/AuthService.js", () => ({
 	AuthService: {
 		getInstance: () => ({ getAuthHeaders: mockGetAuthHeaders })
 	}
 }));
 
-vi.mock("./openBrowser.js", () => ({ openInBrowser: vi.fn(async () => undefined) }));
+vi.mock("@auth/browserLogin.js", () => ({
+	captureInstanceSession: vi.fn(),
+	INTERACTIVE_CAPTURE_TIMEOUT_MS: 180_000
+}));
 
-const mockFetch = vi.fn();
-// Signed like the real companion; capture-intent registrations (made before
-// every browser login) are answered here so the sequenced mocks below only
-// see credential-store traffic.
-vi.stubGlobal(
-	"fetch",
-	withCompanionProtocol(async (input: unknown, init?: { body?: string }) => {
-		if (String(input).includes("/companion/capture-intents")) {
-			return new Response(
-				JSON.stringify({
-					success: true,
-					instanceUrl: JSON.parse(String(init?.body)).instanceUrl,
-					expiresAt: "2026-09-25T12:10:00.000Z"
-				}),
-				{ status: 200, headers: { "content-type": "application/json" } }
-			);
-		}
-		return mockFetch(input, init);
-	})
-);
+import { captureInstanceSession } from "@auth/browserLogin.js";
+import { withAuthRetry } from "@auth/withAuthRetry.js";
+import {
+	clearInstanceCredentialsCache,
+	peekInstanceCredentials,
+	peekStoredInstanceStatus
+} from "@auth/instanceCredentials.js";
+import { resetMetadataCache } from "@auth/localCredentialStore.js";
 
-import { withAuthRetry } from "./withAuthRetry.js";
-import { clearInstanceCredentialsCache, settleAcceptedEvidence } from "./instanceCredentials.js";
+const mockCapture = vi.mocked(captureInstanceSession);
 
 const INSTANCE = "https://t.service-now.com";
 
-function credentialResponse(
-	token: string,
-	cookie: string | null = null,
-	generationId: string = `gen-${token}`
-) {
+function entry(generationId: string, overrides: Partial<Record<"token" | "cookie", string>> = {}) {
 	return {
-		ok: true,
-		status: 200,
-		json: async () => ({
-			success: true,
-			schemaVersion: 3,
-			instanceUrl: INSTANCE,
-			generationId,
-			token,
-			cookie,
-			lastVerification: null
-		})
-	};
-}
-
-/** A rejected generation: secrets cleared, tombstone left behind. */
-function tombstoneResponse(generationId: string) {
-	return {
-		ok: true,
-		status: 200,
-		json: async () => ({
-			success: true,
-			schemaVersion: 3,
-			instanceUrl: INSTANCE,
-			generationId,
-			token: null,
-			cookie: null,
-			lastVerification: {
-				result: "rejected",
-				observedAt: "2026-09-25T12:00:00.000Z",
-				statusCode: 401
-			}
-		})
-	};
-}
-
-function verificationResponse(generationId: string, statusCode: number) {
-	return {
-		ok: true,
-		status: 200,
-		statusText: "OK",
-		json: async () => ({
-			success: true,
-			schemaVersion: 3,
-			instanceUrl: INSTANCE,
-			generationId,
-			lastVerification: {
-				result: statusCode === 401 ? "rejected" : "accepted",
-				observedAt: "2026-09-25T12:00:00.000Z",
-				statusCode
-			}
-		})
+		instanceUrl: INSTANCE,
+		token: overrides.token ?? `token-${generationId}`,
+		cookie: overrides.cookie ?? `JSESSIONID=${generationId}`,
+		generationId,
+		capturedAt: new Date().toISOString()
 	};
 }
 
@@ -124,134 +62,112 @@ function makeResponse(statusCode: number) {
 		statusCode,
 		body: { dump: vi.fn().mockResolvedValue(undefined) },
 		headers: {}
-	};
+	} as never;
 }
 
-describe("withAuthRetry", () => {
-	beforeEach(() => {
-		clearInstanceCredentialsCache();
-		mockFetch.mockReset();
-		mockGetAuthHeaders.mockReset();
-		mockGetAuthHeaders.mockResolvedValue({ Authorization: "Basic AAA" });
-	});
+let stateDir: string;
 
+beforeEach(() => {
+	stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "snc-mcp-test-"));
+	process.env.SNOWPASS_STATE_DIR = stateDir;
+	resetMetadataCache();
+	clearInstanceCredentialsCache();
+	mockCapture.mockReset();
+	mockGetAuthHeaders.mockReset();
+	mockGetAuthHeaders.mockResolvedValue({ Authorization: "Basic AAA" });
+	cfg.baseUrl = "";
+	cfg.auth.type = "browser";
+});
+
+afterEach(() => {
+	delete process.env.SNOWPASS_STATE_DIR;
+	resetMetadataCache();
+	clearInstanceCredentialsCache();
+	fs.rmSync(stateDir, { recursive: true, force: true });
+});
+
+describe("withAuthRetry", () => {
 	it("returns response unchanged on success (no retry)", async () => {
-		mockFetch.mockResolvedValueOnce(credentialResponse("tok1"));
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
 		const fn = vi.fn().mockResolvedValue(makeResponse(200));
 		const r = await withAuthRetry(INSTANCE, fn);
 		expect(r.statusCode).toBe(200);
 		expect(fn).toHaveBeenCalledOnce();
+		expect(mockCapture).toHaveBeenCalledTimes(1);
 	});
 
 	it("reports accepted evidence after a final named-instance 2xx", async () => {
-		mockFetch
-			.mockResolvedValueOnce(credentialResponse("tok1"))
-			.mockResolvedValueOnce({
-				ok: true,
-				status: 200,
-				statusText: "OK",
-				json: async () => ({
-					success: true,
-					schemaVersion: 3,
-					instanceUrl: INSTANCE,
-					generationId: "gen-tok1",
-					lastVerification: {
-						result: "accepted",
-						observedAt: "2026-09-25T12:01:00.000Z",
-						statusCode: 200
-					}
-				})
-			});
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
 		const fn = vi.fn().mockResolvedValue(makeResponse(200));
 
 		await withAuthRetry(INSTANCE, fn);
-		await settleAcceptedEvidence();
 
-		const verificationCall = mockFetch.mock.calls.find((call) =>
-			String(call[0]).includes("/mcp/credentials/instance/verification")
-		);
-		expect(verificationCall).toBeDefined();
-		expect(verificationCall?.[1]).toMatchObject({
-			method: "POST",
-			body: JSON.stringify({
-				instanceUrl: INSTANCE,
-				generationId: "gen-tok1",
-				statusCode: 200
-			})
-		});
+		const status = await peekStoredInstanceStatus(INSTANCE);
+		expect(status?.lastVerification).toMatchObject({ result: "accepted", statusCode: 200 });
 	});
 
 	it("does not report accepted evidence for a non-2xx ServiceNow response", async () => {
-		mockFetch.mockResolvedValueOnce(credentialResponse("tok1"));
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
 		const fn = vi.fn().mockResolvedValue(makeResponse(403));
 
-		await withAuthRetry(INSTANCE, fn);
+		const r = await withAuthRetry(INSTANCE, fn);
 
-		expect(mockFetch).toHaveBeenCalledOnce();
-		expect(
-			mockFetch.mock.calls.some((call) =>
-				String(call[0]).includes("/mcp/credentials/instance/verification")
-			)
-		).toBe(false);
+		expect(r.statusCode).toBe(403); // not a credential problem — no retry
+		expect(fn).toHaveBeenCalledOnce();
+		const status = await peekStoredInstanceStatus(INSTANCE);
+		expect(status?.lastVerification).toBeNull();
 	});
 
 	it("does not report accepted evidence when the ServiceNow transport fails", async () => {
-		mockFetch.mockResolvedValueOnce(credentialResponse("tok1"));
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
 		const fn = vi.fn().mockRejectedValue(new Error("ServiceNow unavailable"));
 
 		await expect(withAuthRetry(INSTANCE, fn)).rejects.toThrow("ServiceNow unavailable");
-		expect(
-			mockFetch.mock.calls.some((call) =>
-				String(call[0]).includes("/mcp/credentials/instance/verification")
-			)
-		).toBe(false);
+		const status = await peekStoredInstanceStatus(INSTANCE);
+		expect(status?.lastVerification).toBeNull();
 	});
 
-	it("serves a default instance without credentials through its browser session, with recovery", async () => {
-		mockConfig.baseUrl = INSTANCE;
-		mockConfig.username = undefined;
-		mockConfig.password = undefined;
-		try {
-			mockFetch
-				.mockResolvedValueOnce(credentialResponse("tok1"))
-				.mockResolvedValueOnce(credentialResponse("tok2"));
-			const responses = [makeResponse(401), makeResponse(200)];
-			const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
-
-			const r = await withAuthRetry(undefined, fn);
-
-			expect(r.statusCode).toBe(200);
-			expect(mockGetAuthHeaders).not.toHaveBeenCalled();
-			expect(fn.mock.calls[0][0]).toMatchObject({
-				baseUrl: INSTANCE,
-				authHeaders: { "X-UserToken": "tok1" }
-			});
-			expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("tok2");
-			expect(String(mockFetch.mock.calls[0][0])).toContain(
-				`instanceUrl=${encodeURIComponent(INSTANCE)}`
-			);
-		} finally {
-			mockConfig.baseUrl = "https://test.service-now.com";
-			mockConfig.username = "test-user";
-			mockConfig.password = "test-password";
-		}
-	});
-
-	it("returns 401 unchanged when no instanceUrl is provided (AuthService path)", async () => {
+	it("returns 401 unchanged when no instanceUrl is provided and startup auth is basic", async () => {
+		cfg.auth.type = "basic";
+		cfg.baseUrl = "https://startup.service-now.com";
 		const fn = vi.fn().mockResolvedValue(makeResponse(401));
+
 		const r = await withAuthRetry(undefined, fn);
+
 		expect(r.statusCode).toBe(401);
 		expect(fn).toHaveBeenCalledOnce();
-		expect(mockFetch).not.toHaveBeenCalled();
+		expect(mockGetAuthHeaders).toHaveBeenCalledOnce();
+		expect(mockCapture).not.toHaveBeenCalled();
 	});
 
-	it("on 401: if local server has FRESHER creds (e.g. MCP button just synced), retries with them and skips browser auth", async () => {
-		// 1st fetch: initial resolve → tok1 (the stale one we'll get 401 on)
-		// 2nd fetch: re-resolve after 401 → tok2 (button-synced, different)
-		mockFetch
-			.mockResolvedValueOnce(credentialResponse("tok1"))
-			.mockResolvedValueOnce(credentialResponse("tok2"));
+	it("routes an instanceUrl-less call through the capture store when startup auth is browser", async () => {
+		cfg.auth.type = "browser";
+		cfg.baseUrl = INSTANCE;
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
+		// 401 → silent re-capture gives a NEW generation → one retry succeeds.
+		mockCapture.mockResolvedValueOnce(entry("gen-2"));
+		const responses = [makeResponse(401), makeResponse(200)];
+		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
+		const r = await withAuthRetry(undefined, fn);
+
+		expect(r.statusCode).toBe(200);
+		expect(fn).toHaveBeenCalledTimes(2);
+		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("token-gen-2");
+		expect(mockGetAuthHeaders).not.toHaveBeenCalled();
+	});
+
+	it("errors with guidance when no instanceUrl is given and no SNOWPASS_BASE_URL is configured", async () => {
+		cfg.auth.type = "browser";
+		cfg.baseUrl = "";
+		const fn = vi.fn();
+		await expect(withAuthRetry(undefined, fn)).rejects.toThrow(/instanceUrl/);
+		expect(fn).not.toHaveBeenCalled();
+	});
+
+	it("on 401: a fresher silent capture is retried and no rejection is recorded", async () => {
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
+		mockCapture.mockResolvedValueOnce(entry("gen-2")); // silent re-capture
 		const responses = [makeResponse(401), makeResponse(200)];
 		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
@@ -259,57 +175,40 @@ describe("withAuthRetry", () => {
 
 		expect(r.statusCode).toBe(200);
 		expect(fn).toHaveBeenCalledTimes(2);
-		// Second call got the fresher creds
-		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("tok2");
-		// Should NOT have called DELETE — local server already had what we needed
-		const deleteCalls = mockFetch.mock.calls.filter(
-			(c) => c[1] && c[1].method === "DELETE"
-		);
-		expect(deleteCalls).toHaveLength(0);
+		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("token-gen-2");
+		// Both captures were silent — no login window.
+		expect(mockCapture.mock.calls.every(([, opts]) => opts.interactive === false)).toBe(true);
+		// No rejection was recorded: the entry is present with accepted evidence.
+		expect((await peekInstanceCredentials(INSTANCE)).state).toBe("present");
+		const status = await peekStoredInstanceStatus(INSTANCE);
+		expect(status?.lastVerification).toMatchObject({ result: "accepted", statusCode: 200 });
 	});
 
-	it("on 401: records the rejection for the same generation and triggers browser auth", async () => {
-		// 1st fetch: initial resolve → tok1
-		// 2nd fetch: re-resolve after 401 → tok1 again (no fresh sync happened)
-		// 3rd fetch: report the 401 → the store tombstones gen-tok1
-		// 4th fetch: recovery read → tombstone, so browser auth is recoverable
-		// 5th fetch: poll → tok2 (user just authenticated via browser)
-		// 6th fetch: report the retry's 2xx for gen-tok2
-		mockFetch
-			.mockResolvedValueOnce(credentialResponse("tok1")) // initial
-			.mockResolvedValueOnce(credentialResponse("tok1")) // re-resolve (same)
-			.mockResolvedValueOnce(verificationResponse("gen-tok1", 401)) // rejection
-			.mockResolvedValueOnce(tombstoneResponse("gen-tok1")) // recovery read
-			.mockResolvedValue(credentialResponse("tok2")); // browser-auth poll(s)
-
-		vi.useFakeTimers();
+	it("on 401: records the rejection for the same generation and runs the interactive login", async () => {
+		mockCapture.mockResolvedValueOnce(entry("gen-1")); // initial resolve
+		mockCapture.mockResolvedValueOnce(entry("gen-1")); // silent re-capture, same generation
+		mockCapture.mockResolvedValueOnce(null); // reauth silent attempt fails
+		mockCapture.mockResolvedValueOnce(entry("gen-2")); // interactive login
 		const responses = [makeResponse(401), makeResponse(200)];
 		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
-		const promise = withAuthRetry(INSTANCE, fn);
-		// advance timers to let pollForCredentials tick
-		await vi.advanceTimersByTimeAsync(3000);
-		const r = await promise;
+		const r = await withAuthRetry(INSTANCE, fn);
 
 		expect(r.statusCode).toBe(200);
 		expect(fn).toHaveBeenCalledTimes(2);
-		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("tok2");
-		const verificationBodies = mockFetch.mock.calls
-			.filter((call) => String(call[0]).includes("/mcp/credentials/instance/verification"))
-			.map((call) => JSON.parse(String((call[1] as { body: string }).body)));
-		expect(verificationBodies).toEqual([
-			{ instanceUrl: INSTANCE, generationId: "gen-tok1", statusCode: 401 },
-			{ instanceUrl: INSTANCE, generationId: "gen-tok2", statusCode: 200 }
-		]);
-		vi.useRealTimers();
+		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("token-gen-2");
+		const interactiveCalls = mockCapture.mock.calls.filter(([, o]) => o.interactive);
+		expect(interactiveCalls).toHaveLength(1);
+		// The retry's 2xx recorded accepted evidence for the new generation.
+		const status = await peekStoredInstanceStatus(INSTANCE);
+		expect(status?.lastVerification).toMatchObject({ result: "accepted", statusCode: 200 });
 	});
 
 	it("drains the body of the first response before retrying", async () => {
-		mockFetch
-			.mockResolvedValueOnce(credentialResponse("tok1"))
-			.mockResolvedValueOnce(credentialResponse("tok2"));
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
+		mockCapture.mockResolvedValueOnce(entry("gen-2"));
 
-		const firstResponse = makeResponse(401);
+		const firstResponse = makeResponse(401) as { body: { dump: ReturnType<typeof vi.fn> } };
 		const responses = [firstResponse, makeResponse(200)];
 		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
@@ -318,41 +217,18 @@ describe("withAuthRetry", () => {
 		expect(firstResponse.body.dump).toHaveBeenCalledOnce();
 	});
 
-	it("on 401: if step-1 re-resolve throws, records the rejection and falls through to browser auth", async () => {
-		// Sequence:
-		// 1. initial resolve → tok1
-		// 2. step-1 re-resolve throws (e.g., local server transient error)
-		// 3. report the 401 → the store tombstones gen-tok1
-		// 4. recovery read → tombstone
-		// 5. poll → tok2
-		mockFetch
-			.mockResolvedValueOnce(credentialResponse("tok1")) // initial
-			.mockRejectedValueOnce(new Error("ECONNRESET")) // step-1 re-resolve throws
-			.mockResolvedValueOnce(verificationResponse("gen-tok1", 401)) // rejection
-			.mockResolvedValueOnce(tombstoneResponse("gen-tok1")) // recovery read
-			.mockResolvedValue(credentialResponse("tok2")); // browser-auth poll
-
-		vi.useFakeTimers();
+	it("on 401: if the silent re-capture throws, records the rejection and falls through to the interactive login", async () => {
+		mockCapture.mockResolvedValueOnce(entry("gen-1")); // initial resolve
+		mockCapture.mockRejectedValueOnce(new Error("browser crashed")); // silent re-capture throws
+		mockCapture.mockResolvedValueOnce(null); // reauth silent attempt fails
+		mockCapture.mockResolvedValueOnce(entry("gen-2")); // interactive login
 		const responses = [makeResponse(401), makeResponse(200)];
 		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
-		const promise = withAuthRetry(INSTANCE, fn);
-		await vi.advanceTimersByTimeAsync(3000);
-		const r = await promise;
+		const r = await withAuthRetry(INSTANCE, fn);
 
 		expect(r.statusCode).toBe(200);
 		expect(fn).toHaveBeenCalledTimes(2);
-		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("tok2");
-		// The rejection was still attributed to the generation that 401'd, even
-		// though step 1 could not confirm it was still current.
-		const verificationCall = mockFetch.mock.calls.find((call) =>
-			String(call[0]).includes("/mcp/credentials/instance/verification")
-		);
-		expect(JSON.parse(String((verificationCall?.[1] as { body: string }).body))).toEqual({
-			instanceUrl: INSTANCE,
-			generationId: "gen-tok1",
-			statusCode: 401
-		});
-		vi.useRealTimers();
+		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("token-gen-2");
 	});
 });

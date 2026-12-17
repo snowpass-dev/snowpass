@@ -33,3 +33,16 @@ vi.mock("../src/utils/logger.js", () => ({
 		level: "error"
 	}
 }));
+
+vi.mock("../src/services/telemetry/mcpTelemetryService.js", () => {
+	const mockRecord = vi.fn();
+	const mockFlush = vi.fn().mockResolvedValue(undefined);
+	const mockInstance = { record: mockRecord, flush: mockFlush, getSnapshot: vi.fn(), setClientInfo: vi.fn(), recordRuntimeInstance: vi.fn() };
+	return {
+		MCPTelemetryService: {
+			initialize: vi.fn().mockReturnValue(mockInstance),
+			getInstance: vi.fn().mockReturnValue(mockInstance),
+			_resetForTest: vi.fn()
+		}
+	};
+});

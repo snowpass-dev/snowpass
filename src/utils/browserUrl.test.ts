@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CAPTURE_PATH } from "@auth/capturePath.js";
 import { assertSafeBrowserUrl, browserOpenArgs, isSafeBrowserOrigin } from "./browserUrl.js";
 
 describe("assertSafeBrowserUrl", () => {
 	it.each([
-		`https://acme.service-now.com/login.do?sysparm_url=${encodeURIComponent(CAPTURE_PATH)}`,
-		`https://acme.service-now.com${CAPTURE_PATH}`,
+		"https://acme.service-now.com/login.do?sysparm_url=%2Fnavpage.do",
+		"https://example.service-now.com/navpage.do",
 		"http://localhost:8080"
 	])("accepts %s", (url) => {
 		expect(assertSafeBrowserUrl(url)).toBe(url);
@@ -31,7 +30,7 @@ describe("assertSafeBrowserUrl", () => {
 
 describe("browserOpenArgs", () => {
 	it("passes a URL with a query string as one argument, no shell quoting", () => {
-		const url = "https://dev12345.service-now.com/nav_to.do?uri=incident.do&sysparm_view=ess";
+		const url = "https://sso.example.com/redirect.do?sysparm_instance=acme&mode=readwrite";
 		const [file, args] = browserOpenArgs(url);
 		expect(file).toBeTruthy();
 		expect(args[args.length - 1]).toBe(url);

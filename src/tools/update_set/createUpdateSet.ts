@@ -83,6 +83,7 @@ export async function handleCreateUpdateSet(args: {
 export const createUpdateSetEntry = defineTool({
 	definition: createUpdateSetTool,
 	handle: handleCreateUpdateSet,
+	telemetry: { kind: "fixed", key: "update_set" },
 	mutates: true,
 	writeGuard: "none"
 });

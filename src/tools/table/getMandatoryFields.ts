@@ -48,5 +48,6 @@ export async function handleGetMandatoryFields(args: { table: string; instanceUr
 
 export const getMandatoryFieldsEntry = defineTool({
 	definition: getMandatoryFieldsTool,
-	handle: handleGetMandatoryFields
+	handle: handleGetMandatoryFields,
+	telemetry: { kind: "table", arg: "table" }
 });

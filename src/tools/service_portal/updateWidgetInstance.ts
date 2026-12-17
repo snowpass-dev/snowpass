@@ -47,5 +47,6 @@ export async function handleUpdateWidgetInstance(args: {
 export const updateWidgetInstanceEntry = defineTool({
 	definition: updateWidgetInstanceTool,
 	handle: handleUpdateWidgetInstance,
+	telemetry: { kind: "fixed", key: "widget_instance" },
 	mutates: true
 });

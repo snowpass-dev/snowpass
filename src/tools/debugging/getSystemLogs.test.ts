@@ -16,7 +16,7 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -26,7 +26,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -83,7 +83,7 @@ describe("getSystemLogs tool", () => {
 		vi.clearAllMocks();
 	});
 
-	it("has the correct name and schema", () => {
+	it("has the correct name and telemetry-friendly schema", () => {
 		expect(getSystemLogsTool.name).toBe("get_system_logs");
 		const props = getSystemLogsTool.inputSchema.properties as Record<string, unknown>;
 		for (const key of [
@@ -233,6 +233,6 @@ describe("getSystemLogs tool", () => {
 	});
 
 	// Note: no unit test passes a truthy `instanceUrl` — that path resolves
-	// credentials from the companion store (possibly opening an auth flow) and
+	// credentials from the local store (possibly opening a login flow) and
 	// is covered by transport-level integration, not by these mocks.
 });

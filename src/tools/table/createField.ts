@@ -480,5 +480,6 @@ export async function handleCreateField(args: {
 export const createFieldEntry = defineTool({
 	definition: createFieldTool,
 	handle: handleCreateField,
+	telemetry: { kind: "table", arg: "table" },
 	mutates: true
 });

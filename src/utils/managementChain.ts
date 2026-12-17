@@ -1,25 +1,33 @@
 /**
- * Management chain resolver for ServiceNow sys_user records.
- *
- * Walks the standard `sys_user.manager` reference upward (manager, then the
- * manager's manager, and so on) and builds a top-down hierarchy array plus an
- * ASCII tree. Needs no custom fields, so it works on any instance.
- *
- * Nothing here imports a credential service: callers pass in a lookup that
- * fetches sys_user rows by sys_id.
+ * Management chain parser for ServiceNow sys_user records.
+ * Extracts u_mgmt_level1 through u_mgmt_level11 fields and builds
+ * a structured hierarchy array + ASCII tree representation.
  */
-import { logger } from "./logger.js";
 
-/** Most managers walked above a user before the chain is cut off. */
-export const MAX_MANAGEMENT_CHAIN_DEPTH = 10;
+/**
+ * Management level fields on the sys_user table (ordered top-down)
+ */
+export const MGMT_LEVEL_FIELDS = [
+	"u_mgmt_level1",
+	"u_mgmt_level2",
+	"u_mgmt_level3",
+	"u_mgmt_level4",
+	"u_mgmt_level5",
+	"u_mgmt_level6",
+	"u_mgmt_level7",
+	"u_mgmt_level8",
+	"u_mgmt_level9",
+	"u_mgmt_level10",
+	"u_mgmt_level11"
+] as const;
 
-/** sys_user fields read for each manager on the chain. */
-export const MANAGER_LOOKUP_FIELDS = "sys_id,name,manager";
-
-/** Most sys_ids sent in one `sys_idIN` lookup. */
-const LOOKUP_BATCH_SIZE = 100;
-
-const SYS_ID_PATTERN = /^[0-9a-f]{32}$/i;
+/**
+ * Returns the management level fields as a comma-separated string
+ * for appending to sysparm_fields in API queries.
+ */
+export function getMgmtFieldsCsv(): string {
+	return MGMT_LEVEL_FIELDS.join(",");
+}
 
 export interface ManagementChainEntry {
 	level: number;
@@ -32,174 +40,46 @@ export interface ManagementChainResult {
 	management_chain_text: string;
 }
 
-/** Fetches sys_user rows (at least sys_id, name, manager) for the given sys_ids. */
-export type UserLookup = (sysIds: string[]) => Promise<Record<string, any>[]>;
-
 /**
- * Build a {@link UserLookup} on top of a sys_user Table API fetcher that takes
- * raw query params (e.g. `getUsers`).
+ * Extract sys_id from a ServiceNow reference link URL.
+ * e.g. "https://example.service-now.com/sys_user?sys_id=abc123..." → "abc123..."
  */
-export function createSysUserLookup(
-	fetchUsers: (params: Record<string, string>) => Promise<any[]>
-): UserLookup {
-	return (sysIds) =>
-		fetchUsers({
-			sysparm_query: `sys_idIN${sysIds.join(",")}`,
-			sysparm_fields: MANAGER_LOOKUP_FIELDS,
-			sysparm_limit: String(sysIds.length)
-		});
-}
-
-/** Display text of a field that may be a plain value or a `{display_value, value}` object. */
-function displayText(field: unknown): string {
-	if (field === null || field === undefined) return "";
-	if (typeof field === "object") {
-		const obj = field as Record<string, unknown>;
-		const text = obj.display_value ?? obj.value;
-		return typeof text === "string" ? text : "";
+function extractSysIdFromLink(link: string): string {
+	try {
+		const url = new URL(link);
+		return url.searchParams.get("sys_id") ?? "";
+	} catch {
+		return "";
 	}
-	return String(field);
 }
 
 /**
- * Read the sys_id out of a reference field in any Table API shape:
- * `{value}` (display_value=false/all), `{display_value, link}` with a
- * `/api/now/table/sys_user/<sys_id>` or `?sys_id=<sys_id>` link, or a bare
- * sys_id string. A bare non-sys_id string is a display name and yields "".
- */
-export function getReferenceSysId(field: unknown): string {
-	if (!field) return "";
-	if (typeof field === "string") {
-		return SYS_ID_PATTERN.test(field) ? field : "";
-	}
-	if (typeof field !== "object") return "";
-
-	const obj = field as Record<string, unknown>;
-	if (typeof obj.value === "string" && obj.value !== "") {
-		return obj.value;
-	}
-	if (typeof obj.link === "string" && obj.link !== "") {
-		try {
-			const url = new URL(obj.link);
-			const fromQuery = url.searchParams.get("sys_id");
-			if (fromQuery) return fromQuery;
-			const lastSegment = url.pathname.split("/").filter(Boolean).pop() ?? "";
-			return SYS_ID_PATTERN.test(lastSegment) ? lastSegment : "";
-		} catch {
-			return "";
-		}
-	}
-	return "";
-}
-
-/** The record's own sys_id (`sys_id`, or `user_sys_id` on current_user payloads). */
-function ownSysId(record: Record<string, any>): string {
-	return displayText(record.sys_id) || displayText(record.user_sys_id);
-}
-
-async function lookupInBatches(ids: string[], lookupUsers: UserLookup) {
-	const rows: Record<string, any>[] = [];
-	for (let i = 0; i < ids.length; i += LOOKUP_BATCH_SIZE) {
-		const batch = await lookupUsers(ids.slice(i, i + LOOKUP_BATCH_SIZE));
-		if (Array.isArray(batch)) rows.push(...batch);
-	}
-	return rows;
-}
-
-/**
- * Resolve the management chain of each record by walking `manager` upward.
+ * Parse management chain fields from a sys_user record.
  *
- * Managers are fetched one level at a time across all records, so a page of
- * users costs at most `maxDepth` lookup rounds and a shared manager is
- * fetched once. A walk stops at an empty reference, a cycle, `maxDepth`, or a
- * manager that can't be read; a failed lookup keeps the partial chain rather
- * than failing the caller.
- *
- * @param records - sys_user rows carrying a `manager` reference
- * @param lookupUsers - Fetches sys_user rows by sys_id
- * @param maxDepth - Most managers to walk above each user
- * @returns One chain result per record, in input order
+ * @param record - A sys_user record containing u_mgmt_level* fields
+ * @returns Structured management chain array and ASCII tree text
  */
-export async function resolveManagementChains(
-	records: Record<string, any>[],
-	lookupUsers: UserLookup,
-	maxDepth: number = MAX_MANAGEMENT_CHAIN_DEPTH
-): Promise<ManagementChainResult[]> {
-	// sys_id -> fetched row, or null when looked up but not returned (ACL, deleted).
-	const known = new Map<string, Record<string, any> | null>();
+export function parseManagementChain(record: Record<string, any>): ManagementChainResult {
+	const chain: ManagementChainEntry[] = [];
 
-	let frontier = unique(records.map((record) => getReferenceSysId(record?.manager)));
-	for (let depth = 0; depth < maxDepth && frontier.length > 0; depth++) {
-		let rows: Record<string, any>[];
-		try {
-			rows = await lookupInBatches(frontier, lookupUsers);
-		} catch (error) {
-			logger.warn("Management chain lookup failed; returning the partial chain", {
-				depth: depth + 1,
-				error: error instanceof Error ? error.message : String(error)
-			});
-			break;
+	for (let i = 0; i < MGMT_LEVEL_FIELDS.length; i++) {
+		const field = MGMT_LEVEL_FIELDS[i];
+		const value = record[field];
+
+		// Skip empty, null, or string-empty values
+		if (!value || value === "" || (typeof value === "object" && !value.display_value)) {
+			continue;
 		}
 
-		// Keep only rows that were asked for; anything else the lookup returned is ignored.
-		const requested = new Set(frontier);
-		const fetched = rows.filter((row) => row && requested.has(ownSysId(row)));
-		for (const id of frontier) known.set(id, null);
-		for (const row of fetched) known.set(ownSysId(row), row);
+		const level = i + 1;
+		const name = typeof value === "object" ? (value.display_value ?? "") : String(value);
+		const sysId =
+			typeof value === "object" && value.link ? extractSysIdFromLink(value.link) : "";
 
-		frontier = unique(
-			fetched.map((row) => getReferenceSysId(row.manager)).filter((id) => !known.has(id))
-		);
-	}
-
-	return records.map((record) => buildChainResult(record, known, maxDepth));
-}
-
-/** Resolve the management chain of a single record. See {@link resolveManagementChains}. */
-export async function resolveManagementChain(
-	record: Record<string, any>,
-	lookupUsers: UserLookup,
-	maxDepth: number = MAX_MANAGEMENT_CHAIN_DEPTH
-): Promise<ManagementChainResult> {
-	const [result] = await resolveManagementChains([record], lookupUsers, maxDepth);
-	return result;
-}
-
-function unique(ids: string[]): string[] {
-	return [...new Set(ids.filter(Boolean))];
-}
-
-function buildChainResult(
-	record: Record<string, any>,
-	known: Map<string, Record<string, any> | null>,
-	maxDepth: number
-): ManagementChainResult {
-	const bottomUp: Array<{ name: string; sys_id: string }> = [];
-	const visited = new Set<string>();
-	const selfId = record ? ownSysId(record) : "";
-	if (selfId) visited.add(selfId);
-
-	let reference: unknown = record?.manager;
-	while (bottomUp.length < maxDepth) {
-		const id = getReferenceSysId(reference);
-		if (!id || visited.has(id)) break;
-		visited.add(id);
-
-		const row = known.get(id);
-		if (!row) {
-			// Not readable or not fetched: keep the name the reference carried, then stop.
-			const name = displayText(reference);
-			if (name) bottomUp.push({ name, sys_id: id });
-			break;
+		if (name) {
+			chain.push({ level, name, sys_id: sysId });
 		}
-
-		bottomUp.push({ name: displayText(row.name) || displayText(reference) || id, sys_id: id });
-		reference = row.manager;
 	}
-
-	const chain = bottomUp
-		.reverse()
-		.map((entry, index) => ({ level: index + 1, name: entry.name, sys_id: entry.sys_id }));
 
 	return {
 		management_chain: chain,
@@ -208,12 +88,13 @@ function buildChainResult(
 }
 
 /**
- * Build an ASCII tree representation of the management chain (top-down).
+ * Build an ASCII tree representation of the management chain.
  *
  * Example output:
- *   Ada Lovelace
- *   └─ Grace Hopper
- *      └─ Alan Turing
+ *   Amit Zavery (NOW)
+ *   └─ Pat Casey (NOW)
+ *      └─ Joe Davis (NOW)
+ *         └─ Sumeet Mathur (NOW)
  */
 function buildAsciiTree(chain: ManagementChainEntry[]): string {
 	if (chain.length === 0) return "";
@@ -229,4 +110,15 @@ function buildAsciiTree(chain: ManagementChainEntry[]): string {
 	}
 
 	return lines.join("\n");
+}
+
+/**
+ * Strip raw u_mgmt_level* fields from a record to keep the response clean.
+ */
+export function stripMgmtLevelFields(record: Record<string, any>): Record<string, any> {
+	const cleaned = { ...record };
+	for (const field of MGMT_LEVEL_FIELDS) {
+		delete cleaned[field];
+	}
+	return cleaned;
 }

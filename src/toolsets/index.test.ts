@@ -12,8 +12,9 @@ vi.mock("../utils/index.js", () => ({
 
 const { fakeToolset } = vi.hoisted(() => {
 	const tool = (name: string, flags: Record<string, unknown> = {}) => ({
-		definition: { name, inputSchema: { type: "object" as const } },
+		definition: { name },
 		handle: async () => ({ content: [] }),
+		telemetry: { kind: "none" },
 		requiresSampling: false,
 		...flags
 	});
@@ -68,7 +69,7 @@ vi.mock("../tools/scripting/index.js", () => ({
 	])
 }));
 vi.mock("../tools/debugging/index.js", () => ({
-	debuggingToolset: fakeToolset("debugging", ["get_system_logs"])
+	debuggingToolset: fakeToolset("debugging", ["get_system_logs"], ["summarize_system_logs"])
 }));
 vi.mock("../tools/update_set/index.js", () => ({
 	updateSetToolset: fakeToolset(
@@ -107,13 +108,13 @@ const ALL_IDS = [
 
 const DEV_IDS = ["table", "security", "attachment", "application", "script_include", "service_portal"];
 
-const originalEnv = process.env.SNC_TOOLSETS;
+const originalEnv = process.env.SNOWPASS_TOOLSETS;
 
 function setEnv(value: string | undefined) {
 	if (value === undefined) {
-		delete process.env.SNC_TOOLSETS;
+		delete process.env.SNOWPASS_TOOLSETS;
 	} else {
-		process.env.SNC_TOOLSETS = value;
+		process.env.SNOWPASS_TOOLSETS = value;
 	}
 }
 
@@ -155,6 +156,14 @@ describe("parseToolsets", () => {
 		expect(parseToolsets("dev")).toEqual(new Set(DEV_IDS));
 	});
 
+	it("treats unknown group-style aliases as unknown ids", () => {
+		expect(parseToolsets("table,legacy_all,extras_all")).toEqual(new Set(["table"]));
+		expect(logger.warn).toHaveBeenCalledWith(
+			{ toolset: "legacy_all" },
+			"Unknown toolset ID in SNOWPASS_TOOLSETS, skipping"
+		);
+	});
+
 	it("should accept individual ids, trimming whitespace and lowercasing", () => {
 		expect(parseToolsets(" TABLE , Security ")).toEqual(new Set(["table", "security"]));
 	});
@@ -163,7 +172,7 @@ describe("parseToolsets", () => {
 		expect(parseToolsets(",,table,,")).toEqual(new Set(["table"]));
 	});
 
-	it("should combine the dev alias with explicit ids", () => {
+	it("should combine aliases and explicit ids", () => {
 		const result = parseToolsets("dev,debugging");
 		expect(result).toEqual(new Set([...DEV_IDS, "debugging"]));
 	});
@@ -174,7 +183,7 @@ describe("parseToolsets", () => {
 		expect(result).toEqual(new Set(["table"]));
 		expect(logger.warn).toHaveBeenCalledWith(
 			{ toolset: "nope" },
-			"Unknown toolset ID in SNC_TOOLSETS, skipping"
+			"Unknown toolset ID in SNOWPASS_TOOLSETS, skipping"
 		);
 	});
 
@@ -183,7 +192,7 @@ describe("parseToolsets", () => {
 
 		expect(result).toEqual(new Set(ALL_IDS));
 		expect(logger.warn).toHaveBeenCalledWith(
-			"No valid toolsets found in SNC_TOOLSETS, falling back to defaults"
+			"No valid toolsets found in SNOWPASS_TOOLSETS, falling back to defaults"
 		);
 	});
 
@@ -193,7 +202,7 @@ describe("parseToolsets", () => {
 		expect(result).toEqual(new Set(["instance"]));
 		expect(logger.warn).toHaveBeenCalledWith(
 			{ toolset: "browser", resolvedTo: "instance" },
-			'Toolset "browser" was renamed to "instance"; update SNC_TOOLSETS'
+			'Toolset "browser" was renamed to "instance"; update SNOWPASS_TOOLSETS'
 		);
 	});
 
@@ -262,7 +271,19 @@ describe("toolRegistry", () => {
 		setEnv("all");
 		resetToolsetsCache();
 
-		expect(toolRegistry.listTools(SAMPLING)).toHaveLength(16);
+		expect(toolRegistry.listTools(SAMPLING)).toHaveLength(17);
+	});
+
+	it("listTools hides sampling-dependent tools from a client that cannot sample", () => {
+		setEnv("debugging");
+		resetToolsetsCache();
+
+		expect(toolRegistry.listTools(SAMPLING).map((t) => t.name)).toEqual([
+			"get_system_logs",
+			"summarize_system_logs"
+		]);
+		expect(toolRegistry.listTools({}).map((t) => t.name)).toEqual(["get_system_logs"]);
+		expect(toolRegistry.listTools(undefined).map((t) => t.name)).toEqual(["get_system_logs"]);
 	});
 
 	it("findTool resolves a tool in an enabled toolset", () => {
@@ -291,6 +312,18 @@ describe("toolRegistry", () => {
 		expect(toolRegistry.findTool("no_such_tool", SAMPLING)).toEqual({ status: "unknown" });
 	});
 
+	it("findTool treats a sampling-dependent tool as unknown to a client that cannot sample", () => {
+		setEnv("table");
+		resetToolsetsCache();
+
+		// Unknown even though its toolset is disabled: enabling it would not help.
+		expect(toolRegistry.findTool("summarize_system_logs", {})).toEqual({ status: "unknown" });
+		expect(toolRegistry.findTool("summarize_system_logs", SAMPLING)).toEqual({
+			status: "disabled",
+			toolsetId: "debugging"
+		});
+	});
+
 	it("findTool follows a reset of the enabled-toolset cache", () => {
 		setEnv("table");
 		resetToolsetsCache();
@@ -299,30 +332,6 @@ describe("toolRegistry", () => {
 		setEnv("security");
 		resetToolsetsCache();
 		expect(toolRegistry.findTool("get_table_acls", {}).status).toBe("enabled");
-	});
-});
-
-describe("sampling-dependent tools", () => {
-	const SAMPLING = { sampling: {} };
-	const toolsets = [
-		fakeToolset("on", ["plain_tool"], ["sampling_tool"]),
-		{ ...fakeToolset("off", [], ["other_sampling_tool"]), defaultEnabled: false }
-	];
-	const registry = createToolRegistry(toolsets, (id) => id === "on");
-
-	it("listTools hides them from a client that cannot sample", () => {
-		expect(registry.listTools(SAMPLING).map((t) => t.name)).toEqual(["plain_tool", "sampling_tool"]);
-		expect(registry.listTools({}).map((t) => t.name)).toEqual(["plain_tool"]);
-		expect(registry.listTools(undefined).map((t) => t.name)).toEqual(["plain_tool"]);
-	});
-
-	it("findTool treats one as unknown to a client that cannot sample", () => {
-		// Unknown even though its toolset is disabled: enabling it would not help.
-		expect(registry.findTool("other_sampling_tool", {})).toEqual({ status: "unknown" });
-		expect(registry.findTool("other_sampling_tool", SAMPLING)).toEqual({
-			status: "disabled",
-			toolsetId: "off"
-		});
 	});
 });
 
@@ -371,13 +380,13 @@ describe("registry availability", () => {
 
 describe("production availability", () => {
 	const SAMPLING = { sampling: {} };
-	const originalWrite = process.env.SNC_WRITE_ENABLED;
-	const originalScripting = process.env.SNC_SCRIPTING_ENABLED;
-	const originalToolsets = process.env.SNC_TOOLSETS;
+	const originalWrite = process.env.SNOWPASS_WRITE_ENABLED;
+	const originalScripting = process.env.SNOWPASS_SCRIPTING_ENABLED;
+	const originalToolsets = process.env.SNOWPASS_TOOLSETS;
 
 	beforeEach(() => {
-		delete process.env.SNC_WRITE_ENABLED;
-		delete process.env.SNC_SCRIPTING_ENABLED;
+		delete process.env.SNOWPASS_WRITE_ENABLED;
+		delete process.env.SNOWPASS_SCRIPTING_ENABLED;
 	});
 
 	afterEach(() => {
@@ -388,14 +397,14 @@ describe("production availability", () => {
 				process.env[key] = value;
 			}
 		};
-		restore("SNC_WRITE_ENABLED", originalWrite);
-		restore("SNC_SCRIPTING_ENABLED", originalScripting);
+		restore("SNOWPASS_WRITE_ENABLED", originalWrite);
+		restore("SNOWPASS_SCRIPTING_ENABLED", originalScripting);
 		setEnv(originalToolsets);
 		resetToolsetsCache();
 	});
 
 	it("hides mutating tools while writes are disabled and names the setting", () => {
-		process.env.SNC_WRITE_ENABLED = "false";
+		process.env.SNOWPASS_WRITE_ENABLED = "false";
 		setEnv("table");
 		resetToolsetsCache();
 
@@ -405,36 +414,36 @@ describe("production availability", () => {
 		expect(toolRegistry.findTool("create_table_record", {})).toEqual({
 			status: "blocked",
 			message:
-				'"create_table_record" is unavailable: writes are disabled (SNC_WRITE_ENABLED=false).'
+				'"create_table_record" is unavailable: writes are disabled (SNOWPASS_WRITE_ENABLED=false).'
 		});
 	});
 
 	it("keeps read-only tools available while writes are disabled", () => {
-		process.env.SNC_WRITE_ENABLED = "false";
+		process.env.SNOWPASS_WRITE_ENABLED = "false";
 
 		expect(toolRegistry.findTool("get_table_acls", {}).status).toBe("enabled");
 	});
 
 	it("hides scripting tools while scripting is disabled", () => {
-		process.env.SNC_SCRIPTING_ENABLED = "false";
+		process.env.SNOWPASS_SCRIPTING_ENABLED = "false";
 		setEnv("scripting");
 		resetToolsetsCache();
 
 		expect(toolRegistry.findTool("execute_background_script", {})).toEqual({
 			status: "blocked",
 			message:
-				'"execute_background_script" is unavailable: scripting is disabled (SNC_SCRIPTING_ENABLED=false).'
+				'"execute_background_script" is unavailable: scripting is disabled (SNOWPASS_SCRIPTING_ENABLED=false).'
 		});
 	});
 
 	it("exposes the production check for the dispatcher", () => {
-		process.env.SNC_WRITE_ENABLED = "false";
+		process.env.SNOWPASS_WRITE_ENABLED = "false";
 
 		expect(toolAvailability({ definition: { name: "create_table_record" }, mutates: true } as any)).toEqual(
 			{
 				available: false,
 				message:
-					'"create_table_record" is unavailable: writes are disabled (SNC_WRITE_ENABLED=false).'
+					'"create_table_record" is unavailable: writes are disabled (SNOWPASS_WRITE_ENABLED=false).'
 			}
 		);
 	});

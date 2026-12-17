@@ -166,5 +166,6 @@ export async function handleGetEccQueue(args: {
 
 export const getEccQueueEntry = defineTool({
 	definition: getEccQueueTool,
-	handle: handleGetEccQueue
+	handle: handleGetEccQueue,
+	telemetry: { kind: "fixed", key: "ecc_queue" }
 });

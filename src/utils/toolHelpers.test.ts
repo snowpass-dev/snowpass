@@ -38,7 +38,7 @@ describe("toolHelpers", () => {
 	describe("handleServiceNowError", () => {
 		it("should return error response with correct structure", () => {
 			const error = new Error("API timeout");
-			const result = handleServiceNowError(error, "story", "dev12345");
+			const result = handleServiceNowError(error, "story", "acme");
 
 			expect(result).toHaveProperty("content");
 			expect(result.content[0]).toHaveProperty("type", "text");
@@ -56,15 +56,15 @@ describe("toolHelpers", () => {
 
 		it("should include entity type and instance in message", () => {
 			const error = new Error("Not found");
-			const result = handleServiceNowError(error, "epic", "dev12345");
+			const result = handleServiceNowError(error, "epic", "acme");
 
 			const parsed = JSON.parse(result.content[0].text);
 			expect(parsed.message).toContain("epic");
-			expect(parsed.message).toContain("dev12345");
+			expect(parsed.message).toContain("acme");
 		});
 
 		it("should handle non-Error objects", () => {
-			const result = handleServiceNowError("string error", "task", "dev12345");
+			const result = handleServiceNowError("string error", "task", "acme");
 
 			const parsed = JSON.parse(result.content[0].text);
 			expect(parsed.error).toBe("string error");
@@ -287,6 +287,36 @@ describe("toolHelpers", () => {
 		it("should convert HTML in acceptance_criteria field", () => {
 			const data = {
 				acceptance_criteria: "<ul><li>Item 1</li><li>Item 2</li></ul>"
+			};
+
+			const result = resolveHtmlData(data);
+
+			expect(convert).toHaveBeenCalled();
+		});
+
+		it("should convert HTML in u_acceptance_criteria field", () => {
+			const data = {
+				u_acceptance_criteria: "<p>Custom field</p>"
+			};
+
+			const result = resolveHtmlData(data);
+
+			expect(convert).toHaveBeenCalled();
+		});
+
+		it("should convert HTML in engineering_details field", () => {
+			const data = {
+				engineering_details: "<code>function test() {}</code>"
+			};
+
+			const result = resolveHtmlData(data);
+
+			expect(convert).toHaveBeenCalled();
+		});
+
+		it("should convert HTML in u_engineering_details field", () => {
+			const data = {
+				u_engineering_details: "<pre>technical details</pre>"
 			};
 
 			const result = resolveHtmlData(data);

@@ -80,5 +80,6 @@ export async function handleGetSpWidget(args: {
 
 export const getSpWidgetEntry = defineTool({
 	definition: getSpWidgetTool,
-	handle: handleGetSpWidget
+	handle: handleGetSpWidget,
+	telemetry: { kind: "fixed", key: "widget" }
 });

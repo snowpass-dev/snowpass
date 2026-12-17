@@ -84,5 +84,6 @@ export async function handleGetSecurityInfo(args: { table: string; instanceUrl?:
 
 export const getSecurityInfoEntry = defineTool({
 	definition: securityInfoTool,
-	handle: handleGetSecurityInfo
+	handle: handleGetSecurityInfo,
+	telemetry: { kind: "table", arg: "table" }
 });

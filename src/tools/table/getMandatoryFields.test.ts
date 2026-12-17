@@ -9,7 +9,7 @@ vi.mock("undici", () => ({
 }));
 
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -75,6 +75,7 @@ describe("getMandatoryFields tool", () => {
 
 		it("should be a read-only planning tool", () => {
 			expect(getMandatoryFieldsEntry.mutates).toBeUndefined();
+			expect(getMandatoryFieldsEntry.telemetry).toEqual({ kind: "table", arg: "table" });
 		});
 	});
 
@@ -84,12 +85,12 @@ describe("getMandatoryFields tool", () => {
 
 			await handleGetMandatoryFields({
 				table: "incident",
-				instanceUrl: "https://dev12345.service-now.com"
+				instanceUrl: "https://acme.service-now.com"
 			});
 
 			expect(getMandatoryFields).toHaveBeenCalledWith(
 				"incident",
-				"https://dev12345.service-now.com"
+				"https://acme.service-now.com"
 			);
 		});
 

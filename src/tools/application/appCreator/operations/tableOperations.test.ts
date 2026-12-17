@@ -87,7 +87,7 @@ describe("handleTableCreation", () => {
 			timeoutMs: 60000,
 			createMenuModules: false,
 			menuModulesRoles: ["admin"],
-			instanceUrl: "https://dev12345.service-now.com"
+			instanceUrl: "https://acme.service-now.com"
 		} as any);
 
 		expect(performAppCreatorAction).toHaveBeenCalledWith({
@@ -99,7 +99,7 @@ describe("handleTableCreation", () => {
 			timeoutMs: 60000,
 			createMenuModules: false,
 			menuModulesRoles: ["admin"],
-			instanceUrl: "https://dev12345.service-now.com"
+			instanceUrl: "https://acme.service-now.com"
 		});
 		expect(result).toBe(serviceResult);
 	});

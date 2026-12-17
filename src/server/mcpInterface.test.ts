@@ -9,19 +9,23 @@ import {
 	InMemoryTransport,
 	type CallToolResult,
 	type ClientCapabilities,
+	type CreateMessageRequest,
 	type ElicitRequest,
 	type ElicitResult
 } from "@modelcontextprotocol/client";
 import type { Server } from "@modelcontextprotocol/server";
 
-const { getTableRecords, getTableRecord, createTableRecord, createTableRecords } = vi.hoisted(
-	() => ({
-		getTableRecords: vi.fn(),
-		getTableRecord: vi.fn(),
-		createTableRecord: vi.fn(),
-		createTableRecords: vi.fn()
-	})
-);
+const {
+	getTableRecords,
+	getTableRecord,
+	createTableRecord,
+	createTableRecords
+} = vi.hoisted(() => ({
+	getTableRecords: vi.fn(),
+	getTableRecord: vi.fn(),
+	createTableRecord: vi.fn(),
+	createTableRecords: vi.fn()
+}));
 vi.mock("../services/table/tableGet.js", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../services/table/tableGet.js")>()),
 	getTableRecords,
@@ -32,20 +36,23 @@ vi.mock("../services/table/tablePost.js", async (importOriginal) => ({
 	createTableRecord,
 	createTableRecords
 }));
+
 import { createServer } from "./index.js";
 import { resetToolsetsCache, TOOLSETS } from "../toolsets/index.js";
 import { assertJsonResponse } from "../utils/jsonRequest.js";
 import { logger } from "../utils/logger.js";
+import { MCPTelemetryService } from "../services/telemetry/index.js";
 import type { Dispatcher } from "undici";
 
 const clients: Client[] = [];
 const servers: Server[] = [];
+
 async function connect(
 	toolsets: string,
 	capabilities: ClientCapabilities = {},
 	configure?: (client: Client) => void
 ) {
-	vi.stubEnv("SNC_TOOLSETS", toolsets);
+	vi.stubEnv("SNOWPASS_TOOLSETS", toolsets);
 	resetToolsetsCache();
 
 	const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -71,6 +78,11 @@ function text(result: CallToolResult): string {
 	return item.text;
 }
 
+
+beforeEach(() => {
+	vi.spyOn(MCPTelemetryService, "getInstance").mockReturnValue(null);
+});
+
 afterEach(async () => {
 	try {
 		await Promise.all(clients.splice(0).map((client) => client.close()));
@@ -87,7 +99,7 @@ afterEach(async () => {
 });
 
 describe("tools over the MCP interface", () => {
-	it("lists only the toolsets enabled by SNC_TOOLSETS", async () => {
+	it("lists only the toolsets enabled by SNOWPASS_TOOLSETS", async () => {
 		const client = await connect("table,scripting");
 
 		const { tools } = await client.listTools();
@@ -98,15 +110,25 @@ describe("tools over the MCP interface", () => {
 		]);
 	});
 
+	it("lists the same tools whether or not the client can sample (no sampling-dependent tools remain)", async () => {
+		const plain = await connect("table");
+		const sampling = await connect("table", { sampling: {} });
+
+		const plainNames = (await plain.listTools()).tools.map((t) => t.name);
+		const samplingNames = (await sampling.listTools()).tools.map((t) => t.name);
+
+		expect(samplingNames).toEqual(plainNames);
+	});
+
 	it("tells a disabled tool apart from an unknown one", async () => {
 		const client = await connect("table");
 
-		const disabled = await client.callTool({ name: "get_sp_page", arguments: {} });
+		const disabled = await client.callTool({ name: "get_sp_pages", arguments: {} });
 		const unknown = await client.callTool({ name: "no_such_tool", arguments: {} });
 
 		expect(disabled.isError).toBe(true);
 		expect(text(disabled)).toBe(
-			'Error: Tool "get_sp_page" belongs to a disabled toolset (service_portal), enable it via SNC_TOOLSETS'
+			'Error: Tool "get_sp_pages" belongs to a disabled toolset (service_portal), enable it via SNOWPASS_TOOLSETS'
 		);
 		expect(unknown.isError).toBe(true);
 		expect(text(unknown)).toBe("Error: Unknown tool: no_such_tool");

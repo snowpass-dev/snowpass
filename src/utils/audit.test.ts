@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { appendAudit, auditLogPath, hashPayload, type AuditEntry } from "./audit.js";
 
-const KEYS = ["SNC_AUDIT_ENABLED", "SNC_AUDIT_LOG"] as const;
+const KEYS = ["SNOWPASS_AUDIT_ENABLED", "SNOWPASS_AUDIT_LOG"] as const;
 const original = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
 
 function setEnv(values: Partial<Record<(typeof KEYS)[number], string>>) {
@@ -35,7 +35,7 @@ describe("audit log", () => {
 	beforeEach(async () => {
 		dir = await mkdtemp(join(tmpdir(), "audit-test-"));
 		logPath = join(dir, "audit", "audit.jsonl");
-		setEnv({ SNC_AUDIT_LOG: logPath });
+		setEnv({ SNOWPASS_AUDIT_LOG: logPath });
 	});
 
 	afterEach(async () => {
@@ -63,8 +63,6 @@ describe("audit log", () => {
 	it("creates the log directory with owner-only permissions", async () => {
 		await appendAudit(entry);
 
-		// Windows has no POSIX permission bits to check.
-		if (process.platform === "win32") return;
 		const mode = (await stat(logPath)).mode & 0o777;
 		expect(mode).toBe(0o600);
 	});
@@ -83,7 +81,7 @@ describe("audit log", () => {
 	});
 
 	it("writes nothing when auditing is disabled", async () => {
-		setEnv({ SNC_AUDIT_ENABLED: "false", SNC_AUDIT_LOG: logPath });
+		setEnv({ SNOWPASS_AUDIT_ENABLED: "false", SNOWPASS_AUDIT_LOG: logPath });
 
 		await appendAudit(entry);
 
@@ -93,7 +91,7 @@ describe("audit log", () => {
 	it("swallows a write failure instead of failing the tool call", async () => {
 		const blocker = join(dir, "blocker");
 		await writeFile(blocker, "not a directory");
-		setEnv({ SNC_AUDIT_LOG: join(blocker, "audit.jsonl") });
+		setEnv({ SNOWPASS_AUDIT_LOG: join(blocker, "audit.jsonl") });
 
 		await expect(appendAudit(entry)).resolves.toBeUndefined();
 	});
@@ -101,10 +99,10 @@ describe("audit log", () => {
 	it("defaults the log path under the state directory", () => {
 		setEnv({});
 
-		expect(auditLogPath()).toMatch(/servicenow-mcp[/\\]audit[/\\]audit\.jsonl$/);
+		expect(auditLogPath()).toMatch(/snowpass[/\\]audit[/\\]audit\.jsonl$/);
 	});
 
-	it("honours SNC_AUDIT_LOG for the log path", () => {
+	it("honours SNOWPASS_AUDIT_LOG for the log path", () => {
 		expect(auditLogPath()).toBe(logPath);
 	});
 });

@@ -6,6 +6,8 @@
  * cannot sample) and what a call resolves to: a tool, a disabled tool, or an
  * unknown name. Each category's `index.ts` owns its toolset's metadata and
  * membership; nothing here needs editing when a tool is added to a category.
+ *
+ * Exempt from the credential-lane separation test: it imports both lanes.
  */
 import type { ClientCapabilities, Tool } from "@modelcontextprotocol/server";
 import { logger } from "../utils/index.js";
@@ -53,6 +55,9 @@ export const DEV_TOOLSET_IDS: readonly string[] = [
 	"service_portal"
 ];
 
+/** Group aliases that expand to multiple toolset IDs */
+export const TOOLSET_ALIASES: Readonly<Record<string, readonly string[]>> = {};
+
 /** Deprecated single-toolset aliases (old ID -> current ID), kept for backward compatibility */
 export const DEPRECATED_TOOLSET_ALIASES: Readonly<Record<string, string>> = {
 	browser: "instance"
@@ -62,7 +67,7 @@ export const DEPRECATED_TOOLSET_ALIASES: Readonly<Record<string, string>> = {
 const DEFAULT_TOOLSET_IDS = new Set(TOOLSETS.filter((t) => t.defaultEnabled).map((t) => t.id));
 
 /**
- * Parse SNC_TOOLSETS env var value into a set of enabled toolset IDs.
+ * Parse SNOWPASS_TOOLSETS env var value into a set of enabled toolset IDs.
  */
 export function parseToolsets(envValue: string | undefined): Set<string> {
 	if (!envValue || envValue.trim() === "") {
@@ -87,23 +92,27 @@ export function parseToolsets(envValue: string | undefined): Set<string> {
 			for (const id of DEV_TOOLSET_IDS) {
 				result.add(id);
 			}
+		} else if (token in TOOLSET_ALIASES) {
+			for (const id of TOOLSET_ALIASES[token]) {
+				result.add(id);
+			}
 		} else if (token in DEPRECATED_TOOLSET_ALIASES) {
 			const resolved = DEPRECATED_TOOLSET_ALIASES[token];
 			logger.warn(
 				{ toolset: token, resolvedTo: resolved },
-				`Toolset "${token}" was renamed to "${resolved}"; update SNC_TOOLSETS`
+				`Toolset "${token}" was renamed to "${resolved}"; update SNOWPASS_TOOLSETS`
 			);
 			result.add(resolved);
 		} else if (ALL_TOOLSET_IDS.has(token)) {
 			result.add(token);
 		} else {
-			logger.warn({ toolset: token }, "Unknown toolset ID in SNC_TOOLSETS, skipping");
+			logger.warn({ toolset: token }, "Unknown toolset ID in SNOWPASS_TOOLSETS, skipping");
 		}
 	}
 
 	// Fallback to defaults if nothing valid was specified
 	if (result.size === 0) {
-		logger.warn("No valid toolsets found in SNC_TOOLSETS, falling back to defaults");
+		logger.warn("No valid toolsets found in SNOWPASS_TOOLSETS, falling back to defaults");
 		return new Set(DEFAULT_TOOLSET_IDS);
 	}
 
@@ -114,11 +123,11 @@ export function parseToolsets(envValue: string | undefined): Set<string> {
 let enabledToolsetsCache: Set<string> | null = null;
 
 /**
- * Get the set of enabled toolset IDs (reads SNC_TOOLSETS, caches result).
+ * Get the set of enabled toolset IDs (reads SNOWPASS_TOOLSETS, caches result).
  */
 export function getEnabledToolsets(): Set<string> {
 	if (!enabledToolsetsCache) {
-		enabledToolsetsCache = parseToolsets(process.env.SNC_TOOLSETS);
+		enabledToolsetsCache = parseToolsets(process.env.SNOWPASS_TOOLSETS);
 	}
 	return enabledToolsetsCache;
 }
@@ -214,19 +223,19 @@ export const toolAvailability: ToolAvailabilityCheck = (tool) => {
 	if (!policy.writeEnabled) {
 		return {
 			available: false,
-			message: `"${tool.definition.name}" is unavailable: writes are disabled (SNC_WRITE_ENABLED=false).`
+			message: `"${tool.definition.name}" is unavailable: writes are disabled (SNOWPASS_WRITE_ENABLED=false).`
 		};
 	}
 	if (tool.requiresScripting && !policy.scriptingEnabled) {
 		return {
 			available: false,
-			message: `"${tool.definition.name}" is unavailable: scripting is disabled (SNC_SCRIPTING_ENABLED=false).`
+			message: `"${tool.definition.name}" is unavailable: scripting is disabled (SNOWPASS_SCRIPTING_ENABLED=false).`
 		};
 	}
 	return { available: true };
 };
 
-/** The server's registry: every toolset, enabled per `SNC_TOOLSETS`. */
+/** The server's registry: every toolset, enabled per `SNOWPASS_TOOLSETS`. */
 export const toolRegistry: ToolRegistry = createToolRegistry(
 	TOOLSETS,
 	isToolsetEnabled,

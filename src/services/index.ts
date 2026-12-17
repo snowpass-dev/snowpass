@@ -1,6 +1,6 @@
 /**
  * ServiceNow API Services - Main index file
- * Exports all API methods from the table, attachment, template, app creator, user, instance and scripting modules
+ * Exports all API methods from the table, attachment, template, appcreator, instance, user, scripting and telemetry modules
  */
 
 // Export all table API methods

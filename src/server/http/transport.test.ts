@@ -1,27 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request as nodeRequest } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { LATEST_PROTOCOL_VERSION, Server } from "@modelcontextprotocol/server";
 import { logger } from "../../utils/logger.js";
-import {
-	httpTokenPath,
-	startHttpServer,
-	type HttpServerHandle,
-	type HttpServerOptions
-} from "./index.js";
+import { startHttpServer, type HttpServerHandle, type HttpServerOptions } from "./index.js";
 
 const listeners: HttpServerHandle[] = [];
 const clients: Client[] = [];
-/** Every request needs a bearer token; the suite uses this one unless a test says otherwise. */
-const TOKEN = "test-only-http-token-0123456789abcdef";
-const auth = { authorization: `Bearer ${TOKEN}` };
 const headers = {
 	"content-type": "application/json",
-	accept: "application/json, text/event-stream",
-	...auth
+	accept: "application/json, text/event-stream"
 };
 const initialize = {
 	jsonrpc: "2.0",
@@ -81,13 +69,13 @@ async function listen(options: HttpServerOptions = {}) {
 	return { ...fake, handle, active };
 }
 
-async function connect(url: string, sampling = false, token: string = TOKEN) {
+async function connect(url: string, sampling = false, token?: string) {
 	const client = new Client(
 		{ name: sampling ? "sampling-test" : "plain-test", version: "1" },
 		{ capabilities: sampling ? { sampling: {} } : {} }
 	);
 	const transport = new StreamableHTTPClientTransport(new URL(url), {
-		requestInit: { headers: { Authorization: `Bearer ${token}` } },
+		requestInit: token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
 		reconnectionOptions: {
 			maxRetries: 0,
 			maxReconnectionDelay: 1000,
@@ -160,7 +148,7 @@ async function raw(
 }
 
 beforeEach(() => {
-	vi.stubEnv("SNC_MCP_HTTP_AUTH_TOKEN", TOKEN);
+	vi.stubEnv("SNOWPASS_MCP_HTTP_AUTH_TOKEN", "");
 	vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -256,12 +244,12 @@ describe("Streamable HTTP MCP public interface", () => {
 
 	it("routes only the configured endpoint and supported methods", async () => {
 		const { handle, factory } = await listen({ path: "/rpc" });
-		const health = await fetch(new URL("/healthz", handle.url), { headers: auth });
+		const health = await fetch(new URL("/healthz", handle.url));
 		expect(await health.json()).toEqual({ status: "ok", sessions: 0 });
-		const wrong = await fetch(new URL("/mcp", handle.url), { headers: auth });
+		const wrong = await fetch(new URL("/mcp", handle.url));
 		await wrong.text();
 		expect(wrong.status).toBe(404);
-		const unsupported = await fetch(handle.url, { method: "PUT", headers: auth });
+		const unsupported = await fetch(handle.url, { method: "PUT" });
 		await unsupported.text();
 		expect(unsupported.status).toBe(405);
 		expect(unsupported.headers.get("allow")).toBe("GET, POST, DELETE");
@@ -338,9 +326,7 @@ describe("Streamable HTTP MCP public interface", () => {
 			).status
 		).toBe(404);
 		await connect(handle.url);
-		expect(
-			await (await fetch(new URL("/healthz", handle.url), { headers: auth })).json()
-		).toEqual({
+		expect(await (await fetch(new URL("/healthz", handle.url))).json()).toEqual({
 			status: "ok",
 			sessions: 1
 		});
@@ -416,7 +402,6 @@ describe("Streamable HTTP MCP public interface", () => {
 		const initialized = await post(handle.url, initialize);
 		const stream = await fetch(handle.url, {
 			headers: {
-				...auth,
 				accept: "text/event-stream",
 				"mcp-session-id": initialized.headers.get("mcp-session-id")!,
 				"mcp-protocol-version": LATEST_PROTOCOL_VERSION
@@ -510,98 +495,27 @@ describe("Streamable HTTP MCP public interface", () => {
 	});
 
 	it("supports authenticated wildcard binds through a usable loopback URL", async () => {
+		vi.stubEnv("SNOWPASS_MCP_HTTP_AUTH_TOKEN", "test-only-secret");
 		const { handle } = await listen({ host: "0.0.0.0" });
 		expect(new URL(handle.url).hostname).toBe("127.0.0.1");
-		await connect(handle.url);
+		await connect(handle.url, false, "test-only-secret");
 	});
 
-	it("authenticates every route, /healthz included, before any server is constructed", async () => {
+	it("refuses unauthenticated non-loopback binds and authenticates every route when configured", async () => {
+		const fake = fakeFactory();
+		await expect(
+			startHttpServer(fake.factory, vi.fn(), { port: 0, host: "0.0.0.0" })
+		).rejects.toThrow("SNOWPASS_MCP_HTTP_AUTH_TOKEN");
+		vi.stubEnv("SNOWPASS_MCP_HTTP_AUTH_TOKEN", "test-only-secret");
 		const { handle, factory } = await listen();
-		const anonymous = { "content-type": "application/json", accept: headers.accept };
-		for (const authorization of [undefined, "Bearer incorrect", `Bearer ${TOKEN}x`, TOKEN]) {
-			const response = await fetch(handle.url, {
-				method: "POST",
-				headers: authorization ? { ...anonymous, authorization } : anonymous,
-				body: JSON.stringify(initialize)
-			});
-			await response.text();
-			expect(response.status, String(authorization)).toBe(401);
-			expect(response.headers.get("www-authenticate")).toBe("Bearer");
-		}
+		expect((await post(handle.url, initialize)).status).toBe(401);
+		expect(
+			(await post(handle.url, initialize, { Authorization: "Bearer incorrect" })).status
+		).toBe(401);
 		const health = await fetch(new URL("/healthz", handle.url));
 		await health.text();
 		expect(health.status).toBe(401);
 		expect(factory).not.toHaveBeenCalled();
-		await connect(handle.url);
-	});
-
-	it("refuses an unauthenticated non-loopback bind and a configured token that is too short", async () => {
-		const fake = fakeFactory();
-		vi.stubEnv("SNC_MCP_HTTP_AUTH_TOKEN", "");
-		await expect(
-			startHttpServer(fake.factory, vi.fn(), { port: 0, host: "0.0.0.0" })
-		).rejects.toThrow("SNC_MCP_HTTP_AUTH_TOKEN");
-		vi.stubEnv("SNC_MCP_HTTP_AUTH_TOKEN", "x".repeat(31));
-		await expect(
-			startHttpServer(fake.factory, vi.fn(), { port: 0, host: "127.0.0.1" })
-		).rejects.toThrow("at least 32 characters");
-		vi.stubEnv("SNC_MCP_HTTP_AUTH_TOKEN", `${"x".repeat(32)} y`);
-		await expect(
-			startHttpServer(fake.factory, vi.fn(), { port: 0, host: "127.0.0.1" })
-		).rejects.toThrow("printable ASCII");
-		expect(fake.factory).not.toHaveBeenCalled();
-	});
-});
-
-describe("generated HTTP bearer token", () => {
-	let stateRoot: string;
-
-	beforeEach(() => {
-		stateRoot = mkdtempSync(join(tmpdir(), "snmcp-http-token-"));
-		// Both, so the real state dir is never touched on any platform.
-		vi.stubEnv("XDG_STATE_HOME", stateRoot);
-		vi.stubEnv("LOCALAPPDATA", stateRoot);
-		vi.stubEnv("SNC_MCP_HTTP_AUTH_TOKEN", "");
-	});
-
-	afterEach(() => {
-		rmSync(stateRoot, { recursive: true, force: true });
-	});
-
-	it("creates <state dir>/http.token once, owner-only, prints its path but never its value, and reuses it", async () => {
-		const file = httpTokenPath();
-		expect(file).toBe(join(stateRoot, "servicenow-mcp", "http.token"));
-		const stderr = vi.mocked(console.error);
-
-		const first = await listen();
-		const token = readFileSync(file, "utf8").trim();
-		expect(token.length).toBeGreaterThanOrEqual(32);
-		if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
-		const printed = stderr.mock.calls.map((call) => call.join(" ")).join("\n");
-		expect(printed).toContain(file);
-		expect(printed).not.toContain(token);
-		expect((await post(first.handle.url, initialize, { authorization: "" })).status).toBe(401);
-		await connect(first.handle.url, false, token);
-
-		const second = await listen();
-		expect(readFileSync(file, "utf8").trim()).toBe(token);
-		await connect(second.handle.url, false, token);
-	});
-
-	it("refuses a token file that is too short instead of serving with it", async () => {
-		const file = httpTokenPath();
-		await listen();
-		writeFileSync(file, "short\n");
-		const fake = fakeFactory();
-		await expect(
-			startHttpServer(fake.factory, vi.fn(), { port: 0, host: "127.0.0.1" })
-		).rejects.toThrow("delete the file to generate a new one");
-	});
-
-	it("prefers SNC_MCP_HTTP_AUTH_TOKEN and then writes no token file", async () => {
-		vi.stubEnv("SNC_MCP_HTTP_AUTH_TOKEN", TOKEN);
-		const { handle } = await listen();
-		await connect(handle.url);
-		expect(() => statSync(httpTokenPath())).toThrow();
+		await connect(handle.url, false, "test-only-secret");
 	});
 });

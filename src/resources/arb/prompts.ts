@@ -8,12 +8,11 @@
 
 import { arbDocPrompt } from "../../prompts/arb/arbDocPrompt.js";
 
-// Table relationship diagram prompt resource
+// ARB Document Generator prompt resource
 export const arbDocPromptResource = {
-	uri: "prompt://servicenow-mcp/arb/doc_generator",
-	name: "Table Relationship Diagram Generator",
-	description:
-		"Generates a table relationship diagram (mermaid ER diagram plus relationship table) for a set of ServiceNow tables, e.g. for an architecture review document",
+	uri: "prompt://snowpass/arb/doc_generator",
+	name: "ARB Document Generator",
+	description: "Generates Architecture Review Board (ARB) documentation for table relationships",
 	mimeType: "text/plain",
 
 	// Function to dynamically retrieve the content when requested

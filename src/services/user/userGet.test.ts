@@ -14,7 +14,7 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -24,7 +24,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -59,43 +59,22 @@ const CURRENT_USER = {
 	user_display_name: "John Doe"
 };
 
-const BOSS_SYS_ID = "beef0123456789abcdef0123456789ab";
-
 const ENRICHED_ROW = {
 	sys_id: "abc123",
 	name: "John Doe",
 	email: "john.doe@example.com",
 	department: { display_value: "Engineering", value: "dept1" },
-	manager: {
-		display_value: "Big Boss",
-		link: `https://test.service-now.com/api/now/table/sys_user/${BOSS_SYS_ID}`
-	}
+	u_mgmt_level1: { display_value: "Big Boss", link: "https://test.service-now.com/sys_user?sys_id=beef01" }
 };
 
-/** The manager's sys_user row, as the chain walk's sys_idIN lookup returns it. */
-const BOSS_ROW = { sys_id: BOSS_SYS_ID, name: "Big Boss", manager: "" };
-
-/**
- * Dispatch mock-instance responses by endpoint path. `sys_idIN` queries on
- * sys_user (the manager-chain lookup) are answered from `directory`.
- */
-function mockInstance(opts: {
-	currentUser?: unknown;
-	userRows?: unknown[];
-	directory?: Array<{ sys_id: string }>;
-}) {
+/** Dispatch mock-instance responses by endpoint path. */
+function mockInstance(opts: { currentUser?: unknown; userRows?: unknown[] }) {
 	return async (url: string) => {
 		const parsed = new URL(url);
 		if (parsed.pathname === "/api/now/ui/user/current_user") {
 			return createMockResponse({ body: { result: opts.currentUser ?? null } });
 		}
 		if (parsed.pathname === "/api/now/table/sys_user") {
-			const query = parsed.searchParams.get("sysparm_query") ?? "";
-			if (query.startsWith("sys_idIN")) {
-				const ids = query.slice("sys_idIN".length).split(",");
-				const rows = (opts.directory ?? []).filter((row) => ids.includes(row.sys_id));
-				return createMockResponse({ body: { result: rows } });
-			}
 			return createMockResponse({ body: { result: opts.userRows ?? [] } });
 		}
 		return createMockResponse({ statusCode: 404, body: { error: "not found" } });
@@ -118,7 +97,7 @@ describe("userGet service", () => {
 				mockInstance({ currentUser: CURRENT_USER, userRows: [ENRICHED_ROW] })
 			);
 
-			await getCurrentUser(false);
+			await getCurrentUser();
 
 			expect(request).toHaveBeenCalledTimes(2);
 			expect(callUrl(0)).toContain("/api/now/ui/user/current_user");
@@ -137,57 +116,29 @@ describe("userGet service", () => {
 			);
 		});
 
-		it("requests the standard manager field and no custom fields", async () => {
+		it("requests management chain fields by default", async () => {
+			(request as Mock).mockImplementation(
+				mockInstance({ currentUser: CURRENT_USER, userRows: [ENRICHED_ROW] })
+			);
+
+			await getCurrentUser();
+
+			expect(callUrl(1)).toContain("u_mgmt_level1");
+		});
+
+		it("omits management chain fields when includeManagementChain is false", async () => {
 			(request as Mock).mockImplementation(
 				mockInstance({ currentUser: CURRENT_USER, userRows: [ENRICHED_ROW] })
 			);
 
 			await getCurrentUser(false);
 
-			const fields = (new URL(callUrl(1)).searchParams.get("sysparm_fields") ?? "").split(",");
-			expect(fields).toContain("manager");
-			expect(fields.filter((f) => f.startsWith("u_"))).toEqual([]);
+			expect(callUrl(1)).not.toContain("u_mgmt_level1");
 		});
 
-		it("walks the manager reference by default", async () => {
+		it("merges enrichment into the current user and parses the management chain", async () => {
 			(request as Mock).mockImplementation(
-				mockInstance({
-					currentUser: CURRENT_USER,
-					userRows: [ENRICHED_ROW],
-					directory: [BOSS_ROW]
-				})
-			);
-
-			await getCurrentUser();
-
-			expect(request).toHaveBeenCalledTimes(3);
-			const lookup = new URL(callUrl(2));
-			expect(lookup.pathname).toBe("/api/now/table/sys_user");
-			expect(lookup.searchParams.get("sysparm_query")).toBe(`sys_idIN${BOSS_SYS_ID}`);
-			expect(lookup.searchParams.get("sysparm_fields")).toBe("sys_id,name,manager");
-		});
-
-		it("skips the manager walk when includeManagementChain is false", async () => {
-			(request as Mock).mockImplementation(
-				mockInstance({
-					currentUser: CURRENT_USER,
-					userRows: [ENRICHED_ROW],
-					directory: [BOSS_ROW]
-				})
-			);
-
-			await getCurrentUser(false);
-
-			expect(request).toHaveBeenCalledTimes(2);
-		});
-
-		it("merges enrichment into the current user and adds the management chain", async () => {
-			(request as Mock).mockImplementation(
-				mockInstance({
-					currentUser: CURRENT_USER,
-					userRows: [ENRICHED_ROW],
-					directory: [BOSS_ROW]
-				})
+				mockInstance({ currentUser: CURRENT_USER, userRows: [ENRICHED_ROW] })
 			);
 
 			const result = await getCurrentUser();
@@ -195,30 +146,10 @@ describe("userGet service", () => {
 			expect(result.user_sys_id).toBe("abc123");
 			expect(result.name).toBe("John Doe");
 			expect(result.management_chain).toEqual([
-				{ level: 1, name: "Big Boss", sys_id: BOSS_SYS_ID }
+				{ level: 1, name: "Big Boss", sys_id: "beef01" }
 			]);
-			expect(result.management_chain_text).toBe("Big Boss");
-			// The requested manager field stays in the response.
-			expect(result.manager).toEqual(ENRICHED_ROW.manager);
-		});
-
-		it("keeps the user's details when the manager lookup fails", async () => {
-			const base = mockInstance({ currentUser: CURRENT_USER, userRows: [ENRICHED_ROW] });
-			(request as Mock).mockImplementation(async (url: string) => {
-				const query = new URL(url).searchParams.get("sysparm_query") ?? "";
-				if (query.startsWith("sys_idIN")) {
-					return createMockResponse({ statusCode: 403, body: { error: "denied" } });
-				}
-				return base(url);
-			});
-
-			const result = await getCurrentUser();
-
-			expect(result.name).toBe("John Doe");
-			// The reference's display value still names the direct manager.
-			expect(result.management_chain).toEqual([
-				{ level: 1, name: "Big Boss", sys_id: BOSS_SYS_ID }
-			]);
+			// Raw mgmt fields are stripped from the response.
+			expect(result.u_mgmt_level1).toBeUndefined();
 		});
 
 		it("returns the bare current user when enrichment comes back empty", async () => {
@@ -241,7 +172,7 @@ describe("userGet service", () => {
 
 			expect(result.name).toBe("John Doe");
 			expect(result.management_chain).toBeUndefined();
-			expect(result.manager).toEqual(ENRICHED_ROW.manager);
+			expect(result.u_mgmt_level1).toEqual(ENRICHED_ROW.u_mgmt_level1);
 		});
 
 		it("throws on a failing current_user endpoint", async () => {

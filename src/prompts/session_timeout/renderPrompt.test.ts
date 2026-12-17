@@ -10,14 +10,14 @@ import {
 import { sessionTimeoutPrompt } from "./sessionTimeoutPrompt.js";
 
 const MARKERS = [
-	"STOP: only run this on a non-production instance",
+	"STOP: never run this on a shared or production instance",
 	"## In-scope properties",
 	"glide.ui.session_timeout",
 	"glide.integrations.active.session.life_span",
 	"glide.integration.session_timeout",
 	"Never create it",
 	"target_minutes * 60000",
-	"guest session memory",
+	"PRB1985070",
 	"Stop at the first failed write",
 	"Do not try another route",
 	'"unchanged"'
@@ -44,7 +44,7 @@ describe("renderSessionTimeoutPrompt", () => {
 
 	it("treats blank values as omitted, like the validator", () => {
 		const text = renderSessionTimeoutPrompt({ instance_url: " ", target_minutes: "", apply: " " });
-		expect(lineFor(text, "instance_url")).toContain("SNC_BASE_URL");
+		expect(lineFor(text, "instance_url")).toContain("SNOWPASS_BASE_URL");
 		expect(lineFor(text, "target_minutes")).toBe("- `target_minutes`: `1440`");
 		expect(lineFor(text, "apply")).toBe("- `apply`: `false`");
 	});
@@ -58,10 +58,10 @@ describe("renderSessionTimeoutPrompt", () => {
 		);
 	});
 
-	it("says SNC_BASE_URL is used when instance_url is omitted", () => {
+	it("says SNOWPASS_BASE_URL is used when instance_url is omitted", () => {
 		const text = renderSessionTimeoutPrompt({});
 		expect(lineFor(text, "instance_url")).toBe(
-			"- `instance_url`: omitted — the instance configured through `SNC_BASE_URL` will be used"
+			"- `instance_url`: omitted — the instance configured through `SNOWPASS_BASE_URL` will be used"
 		);
 	});
 

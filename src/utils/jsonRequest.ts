@@ -3,12 +3,11 @@
  *
  * undici does not follow redirects, and a REST caller that only checks
  * `statusCode >= 400` hands a 3xx or an HTML page straight to `body.json()`,
- * which fails with `Unexpected token '<'`. A hibernated or reclaimed instance
- * can do exactly this: its front end answers every path with a 302 to an
- * "instance not available" / hibernation page.
+ * which fails with `Unexpected token '<'`. A hibernated developer instance
+ * does exactly this: its front end answers every path with a 302 to an
+ * `iron_dome_hibernate_api/instance_not_available` page.
  */
 import { request, type Dispatcher } from "undici";
-import { CAPTURE_PATH } from "../auth/capturePath.js";
 
 export type NonJsonResponseKind =
 	| "instance_unavailable"
@@ -18,8 +17,8 @@ export type NonJsonResponseKind =
 	| "gateway_error"
 	| "unexpected_content_type";
 
-/** Where a hibernated or reclaimed instance redirects to. */
-const INSTANCE_UNAVAILABLE_PATH = /hibernat|instance_not_available/i;
+/** Where a hibernated or reclaimed developer instance redirects to. */
+const INSTANCE_UNAVAILABLE_PATH = /iron_dome_hibernate_api|instance_not_available/i;
 /** Login, SSO and OAuth entry points, as whole path segments or word parts. */
 const AUTH_PATH = /(^|[/_.-])(login|logout|saml2?|sso|oauth|auth_redirect)([/_.-]|$)/i;
 /** Markers of a ServiceNow (or IdP) login page served in place of the API. */
@@ -82,15 +81,12 @@ function describe(d: {
 		case "auth_redirect":
 			return (
 				`${got}${target}: the instance sent the API request to a login page, so the stored ` +
-				`credentials are not accepted for REST calls. Re-authenticate (reauthenticate_instance, open ` +
-				`${d.instanceUrl}${CAPTURE_PATH}, or use the "Connect to servicenow-mcp" button of the ServiceNow MCP ` +
-				`Connector browser extension) and retry.`
+				`credentials are not accepted for REST calls. Re-authenticate with reauthenticate_instance and retry.`
 			);
 		case "auth_page":
 			return (
 				`${got}${type} containing a login page instead of JSON, so the stored credentials are not ` +
-				`accepted for REST calls. Re-authenticate (reauthenticate_instance, open ${d.instanceUrl}${CAPTURE_PATH}, ` +
-				`or use the "Connect to servicenow-mcp" button of the MCP Connector for ServiceNow browser extension) and retry.`
+				`accepted for REST calls. Re-authenticate with reauthenticate_instance and retry.`
 			);
 		case "gateway_error":
 			return (

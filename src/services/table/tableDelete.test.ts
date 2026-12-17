@@ -11,7 +11,7 @@ vi.mock("undici", () => ({
 
 // Mock the config module
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		username: "test_user",
 		password: "test_password",
@@ -21,7 +21,7 @@ vi.mock("../../config/index.js", () => ({
 			clientSecret: undefined,
 			accessToken: undefined,
 			refreshToken: undefined,
-			companionPort: "9999"
+			browserServerPort: "9999"
 		}
 	}
 }));
@@ -83,14 +83,14 @@ describe("tableDelete", () => {
 			expect(result).toEqual({});
 		});
 
-		it("should not report a redirect as a successful delete", async () => {
+		it("should not report a redirect as a successful delete (#176)", async () => {
 			(request as Mock).mockResolvedValueOnce(
 				createMockResponse({
 					statusCode: 302,
 					headers: {
 						"content-type": "text/html",
 						location:
-							"https://hibernation.example.com/instance_not_available"
+							"https://hibernate.example.com/api/snc/iron_dome_hibernate_api/instance_not_available"
 					}
 				})
 			);
@@ -299,7 +299,7 @@ describe("tableDelete", () => {
 
 			expect(result).toHaveProperty("result");
 			expect(result).toHaveProperty("headers");
-			expect(Array.isArray((result as { result: unknown[] }).result)).toBe(true);
+			expect(Array.isArray(result.result)).toBe(true);
 		});
 
 		it("should process deletes in batches of 50", async () => {
@@ -358,7 +358,7 @@ describe("tableDelete", () => {
 			const results = await deleteTableRecords("incident", sysIds);
 
 			expect(results).toHaveLength(3);
-			(results as unknown[]).forEach((result) => {
+			results.forEach((result: any) => {
 				expect(result).toEqual({});
 			});
 		});

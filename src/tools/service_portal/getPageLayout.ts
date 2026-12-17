@@ -225,5 +225,6 @@ export async function handleGetPageLayout(args: {
 
 export const getPageLayoutEntry = defineTool({
 	definition: getPageLayoutTool,
-	handle: handleGetPageLayout
+	handle: handleGetPageLayout,
+	telemetry: { kind: "fixed", key: "widget_instance" }
 });

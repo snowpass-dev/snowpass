@@ -42,12 +42,6 @@ import {
 	handleCreateScriptInclude
 } from "./createScriptInclude.js";
 
-/** The createToolResponse mock above returns `{ result }` or `{ error }`; read it with that shape. */
-type MockedToolResponse = { result?: any; error?: string };
-function mocked(response: unknown): MockedToolResponse {
-	return response as MockedToolResponse;
-}
-
 const mockServer = { elicitInput: vi.fn(), getClientInfo: vi.fn() };
 let mockCtx: { server: any; clientCapabilities: Record<string, unknown> | undefined };
 
@@ -75,7 +69,7 @@ describe("createScriptInclude tool", () => {
 
 		it("should have a description", () => {
 			expect(createScriptIncludeTool.description).toBeDefined();
-			expect(createScriptIncludeTool.description!.length).toBeGreaterThan(0);
+			expect(createScriptIncludeTool.description.length).toBeGreaterThan(0);
 		});
 
 		it('should require "name" field', () => {
@@ -167,7 +161,7 @@ describe("createScriptInclude tool", () => {
 						mockCtx
 					);
 
-					expect(mocked(response).result).toEqual({
+					expect(response.result).toEqual({
 						action: "dry_run",
 						would: "create",
 						table: "sys_script_include",
@@ -194,8 +188,8 @@ describe("createScriptInclude tool", () => {
 						mockCtx
 					);
 
-					expect(mocked(response).result.update_set).toBe("Acme Feature");
-					expect(mocked(response).result.note).toBe(
+					expect(response.result.update_set).toBe("Acme Feature");
+					expect(response.result.note).toBe(
 						'No record was created. Re-run without dry_run to apply. The script would land in update set "Acme Feature".'
 					);
 				});
@@ -211,8 +205,8 @@ describe("createScriptInclude tool", () => {
 						mockCtx
 					);
 
-					expect(mocked(response).result.update_set).toBe("unknown");
-					expect(mocked(response).result.note).toBe(
+					expect(response.result.update_set).toBe("unknown");
+					expect(response.result.note).toBe(
 						"No record was created. Re-run without dry_run to apply. No update set is selected, so the script would not be captured."
 					);
 				});
@@ -225,9 +219,9 @@ describe("createScriptInclude tool", () => {
 						mockCtx
 					);
 
-					expect(mocked(response).error).toBeUndefined();
-					expect(mocked(response).result.update_set).toBe("unknown");
-					expect(mocked(response).result.note).toBe(
+					expect(response.error).toBeUndefined();
+					expect(response.result.update_set).toBe("unknown");
+					expect(response.result.note).toBe(
 						"No record was created. Re-run without dry_run to apply. The active update set could not be resolved."
 					);
 				});
@@ -241,7 +235,7 @@ describe("createScriptInclude tool", () => {
 						mockCtx
 					);
 
-					expect(mocked(response).result.payload.script_length).toBe(1234);
+					expect(response.result.payload.script_length).toBe(1234);
 				});
 			});
 		});

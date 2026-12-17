@@ -159,5 +159,6 @@ export async function handleGetEmailLog(args: {
 
 export const getEmailLogEntry = defineTool({
 	definition: getEmailLogTool,
-	handle: handleGetEmailLog
+	handle: handleGetEmailLog,
+	telemetry: { kind: "fixed", key: "email_log" }
 });

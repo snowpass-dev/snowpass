@@ -5,7 +5,7 @@ vi.mock("undici", () => ({
 }));
 
 vi.mock("../../config/index.js", () => ({
-	SNC_CONFIG: {
+	SNOWPASS_CONFIG: {
 		baseUrl: "https://test.service-now.com",
 		auth: { type: "basic" }
 	}

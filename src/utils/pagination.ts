@@ -97,7 +97,7 @@ export interface OrderSpec {
  *
  * The `order_by` parameter is a plain field name; direction comes ONLY from
  * `order_dir` (default "asc"). The legacy `fieldDESC` suffix convention was
- * removed with the pagination rollout — a field whose name happens to
+ * removed with the pagination rollout (#160) — a field whose name happens to
  * end in "DESC" is passed through literally.
  */
 export function normalizeOrderBy(order_by?: string, order_dir?: string): OrderSpec {

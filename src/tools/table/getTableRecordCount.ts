@@ -60,5 +60,6 @@ export async function handleGetTableRecordCount(args: {
 
 export const getTableRecordCountEntry = defineTool({
 	definition: tableRecordCountTool,
-	handle: handleGetTableRecordCount
+	handle: handleGetTableRecordCount,
+	telemetry: { kind: "table", arg: "table" }
 });

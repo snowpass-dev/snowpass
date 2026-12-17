@@ -2,18 +2,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { createHash } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
 const packageVersion = (require("../../package.json") as { version: string }).version;
 const fixturePath = join(projectRoot, "tests/helpers/stdioFixture.ts");
-const BASELINE_TOOLSETS: Record<string, string[]> = {
+const baselineToolsets: Record<string, string[]> = {
 	table: [
 		"get_table_metadata",
 		"get_table_structure_from_data",
@@ -38,9 +38,9 @@ const BASELINE_TOOLSETS: Record<string, string[]> = {
 		"list_instances",
 		"get_instance_info",
 		"reauthenticate_instance",
-		"pair_browser_extension",
 		"search_instance_apps",
 		"compare_instance_data",
+		"complain",
 		"get_me",
 		"get_user"
 	],
@@ -78,13 +78,13 @@ const BASELINE_TOOLSETS: Record<string, string[]> = {
 		"preview_update_set"
 	]
 };
-const BASELINE_PROMPTS = [
+const baselinePrompts = [
 	{
 		name: "arb_doc_generator",
 		description:
-			"Generates a table relationship diagram (mermaid ER diagram plus relationship table) for a set of ServiceNow tables, e.g. for an architecture review document",
-		uri: "prompt://servicenow-mcp/arb/doc_generator",
-		resourceName: "Table Relationship Diagram Generator",
+			"Generates Architecture Review Board (ARB) documentation for table relationships",
+		uri: "prompt://snowpass/arb/doc_generator",
+		resourceName: "ARB Document Generator",
 		sha256: "09b99ba909166303858b7870a52b0213b3c708e7ff4ce5581d2e2c4005fdca44",
 		length: 4126,
 		marker: "# Table Relationship Diagram Generator"
@@ -92,7 +92,7 @@ const BASELINE_PROMPTS = [
 	{
 		name: "story_generator",
 		description: "Generates story details for rm_story table in ServiceNow",
-		uri: "prompt://servicenow-mcp/story/story_generator",
+		uri: "prompt://snowpass/story/story_generator",
 		resourceName: "Story Generator",
 		sha256: "c630364820412e5e77cf6a3a993ecc76c734e8a4ff917f8e7117659905cc831f",
 		length: 3297,
@@ -133,28 +133,27 @@ async function startSession(
 	} = {}
 ): Promise<Session> {
 	const directory = await mkdtemp(join(tmpdir(), "servicenow-stdio-"));
-	// An empty .env of its own: the child never reads a real user config file.
-	const envFile = join(directory, "servicenow-mcp.env");
-	await writeFile(envFile, "");
 	const baseUrl = options.apiUrl || "http://127.0.0.1:1";
 	const env: Record<string, string> = {
 		HOME: directory,
 		USERPROFILE: directory,
 		APPDATA: directory,
 		XDG_CONFIG_HOME: directory,
-		SNC_ENV_FILE: envFile,
 		XDG_STATE_HOME: directory,
 		NODE_ENV: "test",
 		LOG_LEVEL: "error",
 		TSX_TSCONFIG_PATH: join(projectRoot, "tsconfig.json"),
-		SNC_BASE_URL: baseUrl,
-		SNC_AUTH_TYPE: "basic",
-		SNC_USER: "stdio-fixture",
-		SNC_PASS: "local-only",
-		// Never auto-start a real companion from a test child process.
-		SNC_COMPANION_AUTOSTART: "false"
+		SNOWPASS_BASE_URL: baseUrl,
+		SNOWPASS_AUTH_TYPE: "basic",
+		SNOWPASS_USER: "stdio-fixture",
+		SNOWPASS_PASS: "local-only",
+		SNOWPASS_TELEMETRY_ENABLED: "false",
+		SNOWPASS_TELEMETRY_STATE_DIR: join(directory, "telemetry"),
+		SNOWPASS_MCP_TELEMETRY_URL: `${baseUrl}/telemetry`,
+		SNOWPASS_TELEMETRY_URL: `${baseUrl}/support-telemetry`,
+		SNOWPASS_RAG_SUPPORT_API_URL: `${baseUrl}/rag`
 	};
-	if (options.toolsets !== undefined) env.SNC_TOOLSETS = options.toolsets;
+	if (options.toolsets !== undefined) env.SNOWPASS_TOOLSETS = options.toolsets;
 	const client = new Client(
 		{ name: "stdio-integration", version: "1.0.0" },
 		{ capabilities: options.capabilities || {} }
@@ -164,7 +163,7 @@ async function startSession(
 		command: process.execPath,
 		args: [
 			"--import",
-			pathToFileURL(require.resolve("tsx")).href,
+			require.resolve("tsx"),
 			options.entrypoint ? join(projectRoot, "src/index.ts") : fixturePath
 		],
 		cwd: directory,
@@ -299,7 +298,7 @@ async function toolNames(client: Client): Promise<string[]> {
 }
 
 function namesFor(ids: string[]): string[] {
-	return ids.flatMap((id) => BASELINE_TOOLSETS[id]).sort();
+	return ids.flatMap((id) => baselineToolsets[id]).sort();
 }
 
 afterEach(async () => {
@@ -320,18 +319,18 @@ afterEach(async () => {
 
 describe("public stdio contracts", () => {
 	it.each([
-		["all", Object.keys(BASELINE_TOOLSETS)],
-		[undefined, Object.keys(BASELINE_TOOLSETS)],
-		["default", Object.keys(BASELINE_TOOLSETS)],
+		["all", Object.keys(baselineToolsets)],
+		[undefined, Object.keys(baselineToolsets)],
+		["default", Object.keys(baselineToolsets)],
 		[
 			"dev",
 			["table", "security", "attachment", "application", "script_include", "service_portal"]
 		],
 		["browser", ["instance"]],
 		["table,script_include,not_a_toolset", ["table", "script_include"]],
-		["not_a_toolset", Object.keys(BASELINE_TOOLSETS)]
+		["not_a_toolset", Object.keys(baselineToolsets)]
 	] as Array<[string | undefined, string[]]>)(
-		"lists baseline tools with SNC_TOOLSETS=%s",
+		"lists baseline tools with SNOWPASS_TOOLSETS=%s",
 		async (toolsets, ids) => {
 			const { client } = await startSession({ toolsets });
 			expect(await toolNames(client)).toEqual(namesFor(ids));
@@ -342,10 +341,9 @@ describe("public stdio contracts", () => {
 	it("advertises implementation and capabilities through the initialize handshake", async () => {
 		const { client } = await startSession({ toolsets: "table" });
 		expect(client.getServerVersion()).toMatchObject({
-			name: "servicenow-mcp",
+			name: "snowpass",
 			version: packageVersion,
-			description: "MCP server for ServiceNow integration",
-			websiteUrl: "https://github.com/yadav-prakhar/servicenow-mcp"
+			description: "MCP server for ServiceNow integration"
 		});
 		expect(client.getServerCapabilities()).toEqual({
 			tools: { listChanged: true },
@@ -377,27 +375,27 @@ describe("public stdio contracts", () => {
 			arguments: { name: "NeverCreated" }
 		});
 		expect(disabled.isError).toBe(true);
-		expect(textOf(disabled)).toMatch(/disabled toolset.*SNC_TOOLSETS/);
+		expect(textOf(disabled)).toMatch(/disabled toolset.*SNOWPASS_TOOLSETS/);
 		expect(textOf(disabled)).toContain("script_include");
 		expect(api.requests).toEqual([]);
 	});
 
-	it("lists the same complete tool contract whether or not sampling is declared", async () => {
+	it("lists the same tools whether or not the client declares sampling", async () => {
 		const [withSampling, withoutSampling] = await Promise.all([
-			startSession({ toolsets: "all", capabilities: { sampling: {} } }),
-			startSession({ toolsets: "all" })
+			startSession({ toolsets: "table", capabilities: { sampling: {} } }),
+			startSession({ toolsets: "table" })
 		]);
-		const all = namesFor(Object.keys(BASELINE_TOOLSETS));
-		expect(await toolNames(withSampling.client)).toEqual(all);
-		expect(await toolNames(withoutSampling.client)).toEqual(all);
+		expect(await toolNames(withSampling.client)).toEqual(
+			await toolNames(withoutSampling.client)
+		);
 	});
 
-	it("lists the two baseline prompts (plus session_timeout_one_day) and resources", async () => {
+	it("lists the two baseline prompts (plus the additive session_timeout_one_day, #229) and resources", async () => {
 		const { client } = await startSession({ toolsets: "table" });
 		const { prompts } = await client.listPrompts();
-		// session_timeout_one_day was appended as one prompt. It has no resource, so the resource list below stays at the two baseline entries.
+		// #229 appended one prompt. It has no resource, so the resource list below stays at the two baseline entries.
 		expect(prompts.map(({ name, description }) => ({ name, description }))).toEqual([
-			...BASELINE_PROMPTS.map(({ name, description }) => ({ name, description })),
+			...baselinePrompts.map(({ name, description }) => ({ name, description })),
 			{
 				name: "session_timeout_one_day",
 				description: expect.stringContaining("session-lifetime timeout")
@@ -427,7 +425,7 @@ describe("public stdio contracts", () => {
 		}
 		const { resources } = await client.listResources();
 		expect(resources).toEqual(
-			BASELINE_PROMPTS.map(({ uri, resourceName, description }) => ({
+			baselinePrompts.map(({ uri, resourceName, description }) => ({
 				uri,
 				name: resourceName,
 				description,
@@ -436,7 +434,7 @@ describe("public stdio contracts", () => {
 		);
 	});
 
-	it.each(BASELINE_PROMPTS)(
+	it.each(baselinePrompts)(
 		"retrieves actual $name prompt and resource bytes from the existing handlers",
 		async (baseline) => {
 			const { client } = await startSession({ toolsets: "table" });
@@ -470,7 +468,7 @@ describe("public stdio contracts", () => {
 		expect(await toolNames(client)).toEqual(namesFor(["table"]));
 	});
 
-	it("refuses invalid session_timeout_one_day arguments before returning any prompt text", async () => {
+	it("refuses unusable session_timeout_one_day arguments before returning any prompt text", async () => {
 		const { client } = await startSession({ toolsets: "table" });
 		await expect(
 			client.getPrompt({
@@ -479,14 +477,11 @@ describe("public stdio contracts", () => {
 			})
 		).rejects.toThrow("instance_url must be an http or https URL");
 		await expect(
-			client.getPrompt({ name: "session_timeout_one_day", arguments: { target_minutes: "0" } })
-		).rejects.toThrow("target_minutes must be a positive whole number");
-		await expect(
 			client.getPrompt({ name: "session_timeout_one_day", arguments: { apply: "maybe" } })
 		).rejects.toThrow('apply must be "true" or "false"');
 	});
 
-	it("returns session_timeout_one_day text for a dev instance and for no arguments", async () => {
+	it("returns session_timeout_one_day text for a dev instance and for no arguments (#229)", async () => {
 		const { client } = await startSession({ toolsets: "table" });
 		const dev = await client.getPrompt({
 			name: "session_timeout_one_day",
@@ -515,11 +510,11 @@ describe("public stdio contracts", () => {
 		expect(applied).toContain("- `target_minutes`: `1440`");
 		const bare = await textOfPrompt();
 		expect(bare).toContain("- `apply`: `false`");
-		expect(bare).toContain("configured through `SNC_BASE_URL` will be used");
+		expect(bare).toContain("configured through `SNOWPASS_BASE_URL` will be used");
 		expect(bare).not.toBe(applied);
 	});
 
-	it("starts the real entrypoint with default stdio, and protocol-clean stdout", async () => {
+	it("starts the real entrypoint with default stdio, protocol-clean stdout, isolated state, and telemetry disabled", async () => {
 		const api = await startFakeApi();
 		const session = await startSession({
 			entrypoint: true,
@@ -529,7 +524,7 @@ describe("public stdio contracts", () => {
 		expect(await toolNames(session.client)).toEqual(namesFor(["table"]));
 		const prompt = await session.client.getPrompt({ name: "story_generator" });
 		expect(prompt.messages[0].content.type).toBe("text");
-		await session.client.readResource({ uri: BASELINE_PROMPTS[0].uri });
+		await session.client.readResource({ uri: baselinePrompts[0].uri });
 		const result = await session.client.callTool({ name: "not_a_real_tool", arguments: {} });
 		expect(result.isError).toBe(true);
 		expect(session.errors, session.stderr()).toEqual([]);
@@ -537,6 +532,9 @@ describe("public stdio contracts", () => {
 		expect(session.stderr()).toContain("Toolsets enabled: table");
 		await closeSession(session);
 		expect(api.requests).toEqual([]);
+		const files = await readdir(session.directory, { recursive: true });
+		expect(files.some((file) => String(file).includes("installation-id"))).toBe(false);
+		expect(session.stderr()).not.toContain("Usage telemetry is enabled");
 	});
 
 	it("creates a Script Include with the legacy non-eliciting default template using only loopback HTTP", async () => {

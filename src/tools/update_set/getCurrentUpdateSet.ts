@@ -38,5 +38,6 @@ export async function handleGetCurrentUpdateSet(args: { instanceUrl?: string }) 
 
 export const getCurrentUpdateSetEntry = defineTool({
 	definition: getCurrentUpdateSetTool,
-	handle: handleGetCurrentUpdateSet
+	handle: handleGetCurrentUpdateSet,
+	telemetry: { kind: "fixed", key: "update_set" }
 });

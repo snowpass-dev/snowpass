@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("undici", () => ({ request: vi.fn() }));
 vi.mock("../../auth/index.js", () => ({ withAuthRetry: vi.fn() }));
@@ -26,7 +26,7 @@ describe("compareInstanceData service", () => {
 	});
 
 	it("fetches both instances with the same query and returns a set diff", async () => {
-		(request as Mock).mockImplementation(async (url: string) => {
+		vi.mocked(request).mockImplementation(async (url: string) => {
 			const parsed = new URL(url);
 			if (parsed.origin === "https://dev.example.test") {
 				return response([
@@ -68,7 +68,7 @@ describe("compareInstanceData service", () => {
 	});
 
 	it("works for an arbitrary table and includes a custom match field", async () => {
-		(request as Mock).mockImplementation(async (url: string) => {
+		vi.mocked(request).mockImplementation(async (url: string) => {
 			const parsed = new URL(url);
 			if (parsed.origin === "https://dev-two.example.test") {
 				return response([{ sys_id: "dev", name: "Widget", active: false }]);

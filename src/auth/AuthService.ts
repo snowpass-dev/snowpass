@@ -1,7 +1,7 @@
-import { SNC_CONFIG } from "../config/index.js";
+import { SNOWPASS_CONFIG } from "../config/index.js";
 import { AuthType, AuthConfig, getAuthProvider } from "./index.js";
 import { IAuthProvider } from "./interfaces/IAuthProvider.js";
-import { logger } from "../utils/index.js";
+import { logger } from "../utils/logger.js";
 
 /**
  * Service for handling authentication with ServiceNow
@@ -12,19 +12,19 @@ export class AuthService {
 
 	/**
 	 * Create a new AuthService
-	 * @param config - Optional auth configuration (defaults to SNC_CONFIG)
+	 * @param config - Optional auth configuration (defaults to SNOWPASS_CONFIG)
 	 */
 	private constructor(config?: AuthConfig) {
-		// Use provided config or create one from SNC_CONFIG
+		// Use provided config or create one from SNOWPASS_CONFIG
 		const authConfig: AuthConfig = config || {
-			type: (SNC_CONFIG.auth.type as AuthType) || AuthType.BASIC,
-			baseUrl: SNC_CONFIG.baseUrl ?? "",
-			username: SNC_CONFIG.username,
-			password: SNC_CONFIG.password,
-			clientId: SNC_CONFIG.auth.clientId,
-			clientSecret: SNC_CONFIG.auth.clientSecret,
-			accessToken: SNC_CONFIG.auth.accessToken,
-			refreshToken: SNC_CONFIG.auth.refreshToken
+			type: (SNOWPASS_CONFIG.auth.type as AuthType) || AuthType.BASIC,
+			baseUrl: SNOWPASS_CONFIG.baseUrl,
+			username: SNOWPASS_CONFIG.username,
+			password: SNOWPASS_CONFIG.password,
+			clientId: SNOWPASS_CONFIG.auth.clientId,
+			clientSecret: SNOWPASS_CONFIG.auth.clientSecret,
+			accessToken: SNOWPASS_CONFIG.auth.accessToken,
+			refreshToken: SNOWPASS_CONFIG.auth.refreshToken
 		};
 
 		// Create auth provider based on config

@@ -45,5 +45,6 @@ export async function handleUpdateSpPage(args: {
 export const updateSpPageEntry = defineTool({
 	definition: updateSpPageTool,
 	handle: handleUpdateSpPage,
+	telemetry: { kind: "fixed", key: "page" },
 	mutates: true
 });

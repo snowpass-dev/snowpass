@@ -5,7 +5,12 @@
 import { describe, it, expect } from "vitest";
 import { execSync } from "child_process";
 import { fileURLToPath } from "url";
-import { TOOLSETS, DEV_TOOLSET_IDS, DEPRECATED_TOOLSET_ALIASES } from "./index.js";
+import {
+	TOOLSETS,
+	DEV_TOOLSET_IDS,
+	TOOLSET_ALIASES,
+	DEPRECATED_TOOLSET_ALIASES
+} from "./index.js";
 
 const ALL_TOOLS = TOOLSETS.flatMap((toolset) => toolset.tools);
 const TOOLSET_IDS = new Set(TOOLSETS.map((toolset) => toolset.id));
@@ -35,26 +40,43 @@ describe("tool registry integrity", () => {
 	it("only names known toolset ids in its groups and aliases", () => {
 		const named = [
 			...DEV_TOOLSET_IDS,
+			...Object.values(TOOLSET_ALIASES).flat(),
 			...Object.values(DEPRECATED_TOOLSET_ALIASES)
 		];
 		expect(named.filter((id) => !TOOLSET_IDS.has(id))).toEqual([]);
 	});
 
 	it("keeps alias names apart from toolset ids and reserved tokens", () => {
-		const aliases = Object.keys(DEPRECATED_TOOLSET_ALIASES);
+		const aliases = [
+			...Object.keys(TOOLSET_ALIASES),
+			...Object.keys(DEPRECATED_TOOLSET_ALIASES)
+		];
 		for (const alias of aliases) {
 			expect(TOOLSET_IDS.has(alias), alias).toBe(false);
 			expect(RESERVED_TOKENS, alias).not.toContain(alias);
 		}
 	});
 
-	it("gives every tool a handler", () => {
+	it("gives every tool a handler and a telemetry declaration", () => {
 		for (const tool of ALL_TOOLS) {
-			expect(typeof tool.handle, tool.definition.name).toBe("function");
+			const name = tool.definition.name;
+			expect(typeof tool.handle, name).toBe("function");
+			expect(["fixed", "table", "none"], name).toContain(tool.telemetry?.kind);
+			if (tool.telemetry.kind === "fixed") {
+				expect(tool.telemetry.key, name).toMatch(/^[a-z][a-z0-9_]*$/);
+			}
 		}
 	});
 
-	it("ships no sampling-dependent tools", () => {
+	it("reads a table-keyed telemetry declaration from an argument the tool accepts", () => {
+		for (const tool of ALL_TOOLS) {
+			if (tool.telemetry.kind !== "table") continue;
+			const properties = tool.definition.inputSchema.properties ?? {};
+			expect(Object.keys(properties), tool.definition.name).toContain(tool.telemetry.arg);
+		}
+	});
+
+	it("has no sampling-dependent tools left (the summarize pair was removed)", () => {
 		const sampling = ALL_TOOLS.filter((tool) => tool.requiresSampling).map(
 			(tool) => tool.definition.name
 		);
@@ -113,7 +135,7 @@ describe("tool registry integrity", () => {
 	});
 
 	it("keeps auth tools out of the write gate", () => {
-		for (const name of ["reauthenticate_instance", "pair_browser_extension"]) {
+		for (const name of ["reauthenticate_instance", "list_instances"]) {
 			expect(entryFor(name).mutates, name).toBeUndefined();
 		}
 	});

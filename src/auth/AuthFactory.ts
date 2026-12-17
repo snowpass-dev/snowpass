@@ -3,8 +3,8 @@ import { BasicAuthProvider, TokenAuthProvider, OAuthProvider } from "./methods/i
 
 /**
  * Authentication type enum
- * Note: browser-captured instance credentials are handled separately
- * (see instanceCredentials.ts) and are not a configurable auth type
+ * Note: Browser (SSO-session) authentication is handled by the
+ * instance-credentials service and is not an AuthFactory type.
  */
 export enum AuthType {
 	BASIC = "basic",

@@ -1,6 +1,6 @@
 /**
  * Instance app-search service — the two-table (`v_plugin` + `sys_scope`)
- * search behind the `search_instance_apps` tool.
+ * search behind the `search_instance_apps` tool (issue #158).
  *
  * One service call issues ONE query per table against the same instance,
  * then tags every row with its source type. Matching uses ServiceNow's

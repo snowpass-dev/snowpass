@@ -56,5 +56,6 @@ export async function handleGetUser(args: IGetUserArgs) {
 
 export const getUserEntry = defineTool({
 	definition: getUserTool,
-	handle: handleGetUser
+	handle: handleGetUser,
+	telemetry: { kind: "fixed", key: "user" }
 });

@@ -46,5 +46,6 @@ export async function handleValidateQuery(args: { query: string }) {
 
 export const validateQueryEntry = defineTool({
 	definition: validateQueryTool,
-	handle: handleValidateQuery
+	handle: handleValidateQuery,
+	telemetry: { kind: "none" }
 });

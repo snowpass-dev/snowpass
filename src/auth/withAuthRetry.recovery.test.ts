@@ -1,410 +1,249 @@
 /**
- * Recovery-path tests for withAuthRetry: a 401 answered by the same credential
- * generation is recorded as a rejection through the extension server, and
- * exactly one browser re-authentication supplies the generation that retries.
+ * withAuthRetry — same-generation 401 recovery details.
+ *
+ * Covers the second recovery step: the rejection record is mandatory, exactly
+ * one interactive login may open, and generation IDs (never secret values)
+ * decide what counts as fresher credentials.
  */
-import { CAPTURE_PATH } from "@auth/capturePath.js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { withCompanionProtocol } from "../../tests/helpers/companionProtocol.js";
+import fs from "fs";
+import os from "os";
+import path from "path";
 
-vi.mock("../config/index.js", () => ({
-	SNC_CONFIG: {
-		baseUrl: "https://test.service-now.com",
-		username: "startup-user",
-		password: "startup-password",
-		auth: {
-			type: "basic",
-			companionPort: "9999"
-		}
-	}
+const cfg = vi.hoisted(() => ({
+	baseUrl: "",
+	auth: { type: "browser" as string }
 }));
 
-vi.mock("../utils/index.js", () => ({
-	logger: {
-		error: vi.fn(),
-		warn: vi.fn(),
-		info: vi.fn(),
-		debug: vi.fn()
-	}
+vi.mock("@config/index.js", () => ({ SNOWPASS_CONFIG: cfg }));
+
+vi.mock("@utils/index.js", () => ({
+	logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 }));
 
-vi.mock("./AuthService.js", () => ({
-	AuthService: {
-		getInstance: () => ({ getAuthHeaders: vi.fn().mockResolvedValue({}) })
-	}
+vi.mock("@auth/browserLogin.js", () => ({
+	captureInstanceSession: vi.fn(),
+	INTERACTIVE_CAPTURE_TIMEOUT_MS: 180_000
 }));
 
-vi.mock("./openBrowser.js", () => ({ openInBrowser: vi.fn(async () => undefined) }));
+// Partial mock: recordVerification delegates to the real store but can be
+// overridden per test to simulate an unwritable store.
+vi.mock("@auth/localCredentialStore.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./localCredentialStore.js")>();
+	return {
+		...actual,
+		recordVerification: vi.fn(actual.recordVerification)
+	};
+});
 
-import { withAuthRetry } from "./withAuthRetry.js";
-import { AUTH_POLL_INTERVAL_MS, clearInstanceCredentialsCache, settleAcceptedEvidence } from "./instanceCredentials.js";
-import { openInBrowser } from "./openBrowser.js";
+import { captureInstanceSession } from "@auth/browserLogin.js";
+import { withAuthRetry } from "@auth/withAuthRetry.js";
+import {
+	clearInstanceCredentialsCache,
+	listStoredInstances,
+	peekInstanceCredentials,
+	peekStoredInstanceStatus
+} from "@auth/instanceCredentials.js";
+import { recordVerification, resetMetadataCache } from "@auth/localCredentialStore.js";
 
-const mockExec = vi.mocked(openInBrowser);
+const mockCapture = vi.mocked(captureInstanceSession);
+const mockRecordVerification = vi.mocked(recordVerification);
 
 const INSTANCE = "https://t.service-now.com";
-const OBSERVED_AT = "2026-09-25T12:00:00.000Z";
 
-type Verification = {
-	result: "accepted" | "rejected";
-	observedAt: string;
-	statusCode: number;
-};
-
-/** A store-side change the MCP never asked for (a manual sync, say). */
-interface StoreChange {
-	token?: string;
-	/** Omitted means the generation is kept and only the secret is rewritten. */
-	generationId?: string;
-}
-
-function jsonResponse(body: unknown, status = 200) {
+function entry(generationId: string, overrides: Partial<Record<"token" | "cookie", string>> = {}) {
 	return {
-		ok: status >= 200 && status < 300,
-		status,
-		statusText: status === 200 ? "OK" : "Error",
-		json: async () => body
+		instanceUrl: INSTANCE,
+		token: overrides.token ?? `token-${generationId}`,
+		cookie: overrides.cookie ?? `JSESSIONID=${generationId}`,
+		generationId,
+		capturedAt: new Date().toISOString()
 	};
 }
 
-/**
- * An in-memory stand-in for the companion's schema-v3 credential server. It
- * reproduces the transitions this recovery path depends on — a 401
- * verification clears both secrets and leaves a rejection tombstone, and
- * verification writes are conditional on the current generation — so tests can
- * assert the state the store actually ended up in instead of a queue of canned
- * responses.
- */
-function createCredentialStore() {
-	const state = {
-		generationId: "gen-1",
-		token: "tok1" as string | null,
-		cookie: null as string | null,
-		lastVerification: null as Verification | null,
-		verifications: [] as { instanceUrl: string; generationId: string; statusCode: number }[],
-		events: [] as string[],
-		secretReads: 0,
-		deletes: 0,
-		/** Reject every verification write, as an unreachable store would. */
-		verificationError: null as Error | null,
-		/** Apply an unasked-for change on the Nth secret read (1-based). */
-		mutateOnRead: null as (StoreChange & { read: number }) | null,
-		/** Apply an unasked-for change just before the next verification write. */
-		mutateBeforeVerify: null as StoreChange | null,
-		captured: false
-	};
-
-	function mutate(change: StoreChange): void {
-		if (change.token !== undefined) state.token = change.token;
-		if (change.generationId !== undefined) state.generationId = change.generationId;
-		state.lastVerification = null;
-	}
-
-	/** What a completed browser authentication writes: a new generation. */
-	function capture(token: string, generationId: string): void {
-		if (state.captured) return;
-		state.captured = true;
-		mutate({ token, generationId });
-	}
-
-	const fetchMock = vi.fn(async (input: unknown, init?: { method?: string; body?: string }) => {
-		const url = String(input);
-		const method = init?.method ?? "GET";
-		if (url.includes("/companion/capture-intents")) {
-			return jsonResponse({ success: true, instanceUrl: JSON.parse(String(init?.body)).instanceUrl, expiresAt: "2026-09-25T12:10:00.000Z" });
-		}
-
-		if (url.includes("/mcp/credentials/instance/verification")) {
-			const body = JSON.parse(String(init?.body)) as {
-				instanceUrl: string;
-				generationId: string;
-				statusCode: number;
-			};
-			state.verifications.push(body);
-			state.events.push(`verify:${body.generationId}:${body.statusCode}`);
-			if (state.mutateBeforeVerify) {
-				mutate(state.mutateBeforeVerify);
-				state.mutateBeforeVerify = null;
-			}
-			if (state.verificationError) {
-				throw state.verificationError;
-			}
-			if (body.generationId !== state.generationId) {
-				return jsonResponse(
-					{
-						success: false,
-						error: {
-							code: "stale_generation",
-							message: `Generation ${body.generationId} is no longer current; no change was applied.`
-						}
-					},
-					409
-				);
-			}
-			const rejected = body.statusCode === 401;
-			if (rejected) {
-				state.token = null;
-				state.cookie = null;
-			}
-			state.lastVerification = {
-				result: rejected ? "rejected" : "accepted",
-				observedAt: OBSERVED_AT,
-				statusCode: body.statusCode
-			};
-			return jsonResponse({
-				success: true,
-				schemaVersion: 3,
-				instanceUrl: body.instanceUrl,
-				generationId: body.generationId,
-				lastVerification: state.lastVerification
-			});
-		}
-
-		if (method === "DELETE") {
-			state.deletes += 1;
-			state.events.push("delete");
-			return jsonResponse({ success: true });
-		}
-
-		state.secretReads += 1;
-		state.events.push("read");
-		if (state.mutateOnRead && state.mutateOnRead.read === state.secretReads) {
-			const { read: _read, ...change } = state.mutateOnRead;
-			state.mutateOnRead = null;
-			mutate(change);
-		}
-		return jsonResponse({
-			success: true,
-			schemaVersion: 3,
-			instanceUrl: INSTANCE,
-			generationId: state.generationId,
-			token: state.token,
-			cookie: state.cookie,
-			lastVerification: state.lastVerification
-		});
-	});
-
-	/** Wire a browser tab to the store the way the extension does. */
-	function openBrowserWrites(token = "tok2", generationId = "gen-2"): void {
-		mockExec.mockImplementation((() => {
-			capture(token, generationId);
-		}) as never);
-	}
-
-	return { state, capture, fetchMock, openBrowserWrites };
-}
-
-function makeResponse(statusCode: number, events?: string[]) {
+function makeResponse(statusCode: number) {
 	return {
 		statusCode,
-		body: {
-			dump: vi.fn(async () => {
-				events?.push("dump");
-			})
-		},
+		body: { dump: vi.fn().mockResolvedValue(undefined) },
 		headers: {}
-	};
+	} as never;
 }
 
+const interactiveCalls = () => mockCapture.mock.calls.filter(([, o]) => o.interactive);
+
+let stateDir: string;
+
+beforeEach(() => {
+	stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "snc-mcp-test-"));
+	process.env.SNOWPASS_STATE_DIR = stateDir;
+	resetMetadataCache();
+	clearInstanceCredentialsCache();
+	mockCapture.mockReset();
+	mockRecordVerification.mockClear();
+	cfg.baseUrl = "";
+	cfg.auth.type = "browser";
+});
+
+afterEach(() => {
+	delete process.env.SNOWPASS_STATE_DIR;
+	resetMetadataCache();
+	clearInstanceCredentialsCache();
+	fs.rmSync(stateDir, { recursive: true, force: true });
+});
+
 describe("withAuthRetry — same-generation 401 recovery", () => {
-	beforeEach(() => {
-		clearInstanceCredentialsCache();
-		mockExec.mockReset();
-	});
-
-	afterEach(() => {
-		// A test that leaves a browser-auth poll pending would join the next
-		// test's recovery through the module-level pending-flow map.
-		vi.useRealTimers();
-	});
-
 	it("records the rejection, re-authenticates once, and retries with the new generation", async () => {
-		const store = createCredentialStore();
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
-		store.openBrowserWrites();
-
-		vi.useFakeTimers();
+		mockCapture.mockResolvedValueOnce(entry("gen-1")); // resolve
+		mockCapture.mockResolvedValueOnce(entry("gen-1")); // silent re-capture: same generation
+		mockCapture.mockResolvedValueOnce(null); // reauth silent attempt
+		mockCapture.mockResolvedValueOnce(entry("gen-2")); // the one interactive login
 		const responses = [makeResponse(401), makeResponse(200)];
 		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
-		const promise = withAuthRetry(INSTANCE, fn);
-		await vi.advanceTimersByTimeAsync(AUTH_POLL_INTERVAL_MS + 100);
-		const response = await promise;
+		const r = await withAuthRetry(INSTANCE, fn);
 
-		expect(response.statusCode).toBe(200);
+		expect(r.statusCode).toBe(200);
 		expect(fn).toHaveBeenCalledTimes(2);
-		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("tok2");
-
-		// Rejection for the generation that 401'd, then acceptance for the new one.
-		await settleAcceptedEvidence();
-		expect(store.state.verifications).toEqual([
-			{ instanceUrl: INSTANCE, generationId: "gen-1", statusCode: 401 },
-			{ instanceUrl: INSTANCE, generationId: "gen-2", statusCode: 200 }
-		]);
-		expect(store.state.lastVerification).toEqual({
-			result: "accepted",
-			observedAt: OBSERVED_AT,
-			statusCode: 200
-		});
-		expect(mockExec).toHaveBeenCalledOnce();
-		expect(mockExec.mock.calls[0][0]).toContain(
-			`https://t.service-now.com/login.do?sysparm_url=${encodeURIComponent(CAPTURE_PATH)}`
-		);
+		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("token-gen-2");
+		expect(interactiveCalls()).toHaveLength(1);
+		// The rejection of gen-1 was recorded before re-authentication...
+		expect(mockRecordVerification).toHaveBeenCalledWith(INSTANCE, "gen-1", 401);
+		// ...and the retry's 2xx recorded acceptance for gen-2.
+		expect(mockRecordVerification).toHaveBeenCalledWith(INSTANCE, "gen-2", 200);
 	});
 
-	it("never deletes credentials physically during recovery", async () => {
-		const store = createCredentialStore();
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
-		store.openBrowserWrites();
+	it("never deletes the origin from the store during recovery", async () => {
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
+		mockCapture.mockResolvedValueOnce(null); // silent re-capture fails
+		mockCapture.mockResolvedValueOnce(null); // reauth silent attempt fails
+		mockCapture.mockRejectedValueOnce(new Error("browser_login_timeout: user never logged in"));
+		const fn = vi.fn().mockResolvedValue(makeResponse(401));
 
-		vi.useFakeTimers();
-		const responses = [makeResponse(401), makeResponse(200)];
-		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
+		await expect(withAuthRetry(INSTANCE, fn)).rejects.toThrow(/browser_login_timeout/);
 
-		const promise = withAuthRetry(INSTANCE, fn);
-		await vi.advanceTimersByTimeAsync(AUTH_POLL_INTERVAL_MS + 100);
-		await promise;
-
-		expect(store.state.deletes).toBe(0);
-		expect(
-			store.fetchMock.mock.calls.filter(
-				(call) => (call[1] as { method?: string } | undefined)?.method === "DELETE"
-			)
-		).toHaveLength(0);
+		// The rejection stayed visible: a tombstone with evidence, not a deletion.
+		const all = await listStoredInstances();
+		const report = all.find((i) => i.instanceUrl === INSTANCE);
+		expect(report).toBeDefined();
+		expect(report?.credentialPresent).toBe(false);
+		expect(report?.lastVerification).toMatchObject({ result: "rejected", statusCode: 401 });
+		expect((await peekInstanceCredentials(INSTANCE)).state).toBe("tombstone");
 	});
 
 	it("drains the 401 body before refreshing credentials and before retrying", async () => {
-		const store = createCredentialStore();
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
-		store.openBrowserWrites();
+		const order: string[] = [];
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
+		mockCapture.mockImplementationOnce(async () => {
+			order.push("refresh");
+			return entry("gen-2");
+		});
 
-		vi.useFakeTimers();
-		const events = store.state.events;
-		const responses = [makeResponse(401, events), makeResponse(200, events)];
-		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
+		const first = {
+			statusCode: 401,
+			body: { dump: vi.fn().mockImplementation(async () => order.push("drain")) },
+			headers: {}
+		} as never;
+		const responses = [first, makeResponse(200)];
+		const fn = vi.fn().mockImplementation(() => {
+			order.push("request");
+			return Promise.resolve(responses.shift());
+		});
 
-		const promise = withAuthRetry(INSTANCE, fn);
-		await vi.advanceTimersByTimeAsync(AUTH_POLL_INTERVAL_MS + 100);
-		await promise;
+		await withAuthRetry(INSTANCE, fn);
 
-		// The initial resolve has to come first; the 401 body is drained before
-		// the re-resolve, the rejection write, and the retry.
-		const dumpedAt = events.indexOf("dump");
-		expect(dumpedAt).toBe(1);
-		expect(dumpedAt).toBeLessThan(events.indexOf("read", dumpedAt + 1));
-		expect(dumpedAt).toBeLessThan(events.indexOf("verify:gen-1:401"));
+		expect(order).toEqual(["request", "drain", "refresh", "request"]);
 	});
 
-	it("stops recovery without opening a browser when the rejection cannot be persisted", async () => {
-		const store = createCredentialStore();
-		store.state.verificationError = new Error("ECONNREFUSED");
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
-
+	it("stops recovery without opening a login window when the rejection cannot be persisted", async () => {
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
+		mockCapture.mockResolvedValueOnce(entry("gen-1")); // silent re-capture, same generation
+		mockRecordVerification.mockImplementationOnce(() => {
+			throw new Error("metadata store unwritable");
+		});
 		const fn = vi.fn().mockResolvedValue(makeResponse(401));
 
-		await expect(withAuthRetry(INSTANCE, fn)).rejects.toThrow(
-			/Unable to report credential verification/
-		);
+		await expect(withAuthRetry(INSTANCE, fn)).rejects.toThrow("metadata store unwritable");
 
-		// Recovery stopped: no browser tab, no retry, no deletion, and the store
-		// still holds the generation the instance refused — nothing claimed that
-		// it had been removed.
-		expect(mockExec).not.toHaveBeenCalled();
+		expect(interactiveCalls()).toHaveLength(0);
 		expect(fn).toHaveBeenCalledOnce();
-		expect(store.state.deletes).toBe(0);
-		expect(store.state.token).toBe("tok1");
 	});
 
 	it("treats a new generation ID as fresher credentials even when the secret is identical", async () => {
-		const store = createCredentialStore();
-		// The step-1 re-resolve is handed a re-issued generation carrying the
-		// same token the instance just refused.
-		store.state.mutateOnRead = { read: 2, generationId: "gen-2" };
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
-
+		mockCapture.mockResolvedValueOnce(entry("gen-1", { token: "same", cookie: "same" }));
+		mockCapture.mockResolvedValueOnce(entry("gen-2", { token: "same", cookie: "same" }));
 		const responses = [makeResponse(401), makeResponse(200)];
 		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
-		const response = await withAuthRetry(INSTANCE, fn);
+		const r = await withAuthRetry(INSTANCE, fn);
 
-		expect(response.statusCode).toBe(200);
-		expect(fn).toHaveBeenCalledTimes(2);
-		expect(mockExec).not.toHaveBeenCalled();
-		// No rejection: the refused generation is no longer current.
-		await settleAcceptedEvidence();
-		expect(store.state.verifications).toEqual([
-			{ instanceUrl: INSTANCE, generationId: "gen-2", statusCode: 200 }
-		]);
+		expect(r.statusCode).toBe(200);
+		expect(interactiveCalls()).toHaveLength(0);
+		// No rejection was recorded for either generation.
+		expect(
+			mockRecordVerification.mock.calls.filter(([, , status]) => status === 401)
+		).toHaveLength(0);
 	});
 
 	it("treats an unchanged generation ID as the same generation even when the secret differs", async () => {
-		const store = createCredentialStore();
-		// Same generation ID, rewritten secret: still the refused generation, so
-		// the 401 is attributed to it rather than dismissed as fresher creds.
-		store.state.mutateOnRead = { read: 2, token: "tok-rewritten" };
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
-		store.openBrowserWrites();
-
-		vi.useFakeTimers();
+		mockCapture.mockResolvedValueOnce(entry("gen-1", { token: "a" }));
+		mockCapture.mockResolvedValueOnce(entry("gen-1", { token: "b" })); // same gen, new secret
+		mockCapture.mockResolvedValueOnce(null);
+		mockCapture.mockResolvedValueOnce(entry("gen-2"));
 		const responses = [makeResponse(401), makeResponse(200)];
 		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
 
-		const promise = withAuthRetry(INSTANCE, fn);
-		await vi.advanceTimersByTimeAsync(AUTH_POLL_INTERVAL_MS + 100);
-		await promise;
+		await withAuthRetry(INSTANCE, fn);
 
-		await settleAcceptedEvidence();
-		expect(store.state.verifications[0]).toEqual({
-			instanceUrl: INSTANCE,
-			generationId: "gen-1",
-			statusCode: 401
+		// Secrets never decide equality: the same generation went to step 2.
+		expect(mockRecordVerification).toHaveBeenCalledWith(INSTANCE, "gen-1", 401);
+		expect(interactiveCalls()).toHaveLength(1);
+	});
+
+	it("does not open a login window when a newer generation is already available", async () => {
+		mockCapture.mockResolvedValueOnce(entry("gen-1"));
+		mockCapture.mockResolvedValueOnce(entry("gen-2"));
+		const responses = [makeResponse(401), makeResponse(200)];
+		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
+
+		await withAuthRetry(INSTANCE, fn);
+
+		expect(interactiveCalls()).toHaveLength(0);
+	});
+
+	it("opens a single login window when concurrent 401s recover for the same instance", async () => {
+		let releaseInteractive!: (value: ReturnType<typeof entry>) => void;
+		const interactive = new Promise<ReturnType<typeof entry>>((resolve) => {
+			releaseInteractive = resolve;
 		});
-		expect(mockExec).toHaveBeenCalledOnce();
-	});
+		let interactiveStarts = 0;
+		mockCapture.mockImplementation(async (_origin, opts) => {
+			if (opts.interactive) {
+				interactiveStarts += 1;
+				return interactive;
+			}
+			return null; // every silent attempt fails
+		});
+		// Seed one shared generation without a capture call.
+		mockCapture.mockImplementationOnce(async () => entry("gen-1"));
 
-	it("does not open a browser when a newer generation is already in the store", async () => {
-		const store = createCredentialStore();
-		// The extension mints a new generation between the 401 and the rejection
-		// write, so the rejection lands on a superseded generation.
-		store.state.mutateBeforeVerify = { token: "tok2", generationId: "gen-2" };
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
+		const makeFn = () => {
+			const responses = [makeResponse(401), makeResponse(200)];
+			return vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
+		};
+		const fnA = makeFn();
+		const fnB = makeFn();
 
-		const responses = [makeResponse(401), makeResponse(200)];
-		const fn = vi.fn().mockImplementation(() => Promise.resolve(responses.shift()));
+		const a = withAuthRetry(INSTANCE, fnA);
+		// First call resolves and caches gen-1; second reuses it.
+		const b = withAuthRetry(INSTANCE, fnB);
 
-		const response = await withAuthRetry(INSTANCE, fn);
+		// Let both recoveries reach the interactive flow, then release it once.
+		for (let i = 0; i < 20; i += 1) await Promise.resolve();
+		releaseInteractive(entry("gen-2"));
 
-		expect(response.statusCode).toBe(200);
-		expect(mockExec).not.toHaveBeenCalled();
-		expect(fn.mock.calls[1][0].authHeaders["X-UserToken"]).toBe("tok2");
-		await settleAcceptedEvidence();
-		expect(store.state.verifications).toEqual([
-			{ instanceUrl: INSTANCE, generationId: "gen-1", statusCode: 401 },
-			{ instanceUrl: INSTANCE, generationId: "gen-2", statusCode: 200 }
-		]);
-	});
-
-	it("opens a single browser tab when concurrent 401s recover for the same instance", async () => {
-		const store = createCredentialStore();
-		vi.stubGlobal("fetch", withCompanionProtocol(store.fetchMock));
-		store.openBrowserWrites();
-
-		vi.useFakeTimers();
-		const first = [makeResponse(401), makeResponse(200)];
-		const second = [makeResponse(401), makeResponse(200)];
-		const fnA = vi.fn().mockImplementation(() => Promise.resolve(first.shift()));
-		const fnB = vi.fn().mockImplementation(() => Promise.resolve(second.shift()));
-
-		const promiseA = withAuthRetry(INSTANCE, fnA);
-		const promiseB = withAuthRetry(INSTANCE, fnB);
-		await vi.advanceTimersByTimeAsync(AUTH_POLL_INTERVAL_MS + 100);
-		const [responseA, responseB] = await Promise.all([promiseA, promiseB]);
-
-		expect(responseA.statusCode).toBe(200);
-		expect(responseB.statusCode).toBe(200);
-		expect(mockExec).toHaveBeenCalledOnce();
-		const rejections = store.state.verifications.filter((v) => v.statusCode === 401);
-		expect(rejections).toHaveLength(2);
-		expect(rejections.every((v) => v.generationId === "gen-1")).toBe(true);
+		const [ra, rb] = await Promise.all([a, b]);
+		expect(ra.statusCode).toBe(200);
+		expect(rb.statusCode).toBe(200);
+		expect(interactiveStarts).toBe(1);
 	});
 });

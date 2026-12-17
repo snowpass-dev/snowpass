@@ -67,5 +67,6 @@ export async function handleGetTableFields(args: { table: string; instanceUrl?: 
 
 export const getTableFieldsEntry = defineTool({
 	definition: tableFieldsTool,
-	handle: handleGetTableFields
+	handle: handleGetTableFields,
+	telemetry: { kind: "table", arg: "table" }
 });

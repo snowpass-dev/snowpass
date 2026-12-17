@@ -3,11 +3,11 @@ import { enforceToolGuard, describeWrite } from "./guardrails.js";
 import type { RegisteredTool } from "../toolsets/types.js";
 
 const KEYS = [
-	"SNC_WRITE_ENABLED",
-	"SNC_SCRIPTING_ENABLED",
-	"SNC_TABLE_DENYLIST",
-	"SNC_FIELD_DENYLIST",
-	"SNC_WRITE_SCOPE_PREFIX"
+	"SNOWPASS_WRITE_ENABLED",
+	"SNOWPASS_SCRIPTING_ENABLED",
+	"SNOWPASS_TABLE_DENYLIST",
+	"SNOWPASS_FIELD_DENYLIST",
+	"SNOWPASS_WRITE_SCOPE_PREFIX"
 ] as const;
 
 const original = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
@@ -25,6 +25,7 @@ function fakeTool(name: string, flags: Partial<RegisteredTool> = {}): Registered
 	return {
 		definition: { name, inputSchema: { type: "object" } },
 		handle: async () => ({ content: [] }),
+		telemetry: { kind: "none" },
 		...flags
 	} as RegisteredTool;
 }
@@ -72,7 +73,7 @@ describe("enforceToolGuard", () => {
 	afterEach(() => setEnv({}));
 
 	it("leaves a read-only tool alone even when writes are disabled", () => {
-		setEnv({ SNC_WRITE_ENABLED: "false", SNC_TABLE_DENYLIST: "incident" });
+		setEnv({ SNOWPASS_WRITE_ENABLED: "false", SNOWPASS_TABLE_DENYLIST: "incident" });
 
 		const result = enforceToolGuard(fakeTool("get_table_data"), { table: "incident" });
 
@@ -81,7 +82,7 @@ describe("enforceToolGuard", () => {
 	});
 
 	it("blocks a mutating tool when writes are disabled", () => {
-		setEnv({ SNC_WRITE_ENABLED: "false" });
+		setEnv({ SNOWPASS_WRITE_ENABLED: "false" });
 
 		const result = enforceToolGuard(fakeTool("update_table_record", { mutates: true }), {
 			table: "incident",
@@ -90,11 +91,11 @@ describe("enforceToolGuard", () => {
 
 		expect(result.ok).toBe(false);
 		expect(result.ok === false && result.reason).toBe("write_disabled");
-		expect(result.ok === false && result.message).toContain("SNC_WRITE_ENABLED");
+		expect(result.ok === false && result.message).toContain("SNOWPASS_WRITE_ENABLED");
 	});
 
 	it("blocks only scripting tools when scripting is disabled", () => {
-		setEnv({ SNC_SCRIPTING_ENABLED: "false" });
+		setEnv({ SNOWPASS_SCRIPTING_ENABLED: "false" });
 
 		const scripting = enforceToolGuard(
 			fakeTool("execute_background_script", { mutates: true, requiresScripting: true, writeGuard: "none" }),
@@ -110,7 +111,7 @@ describe("enforceToolGuard", () => {
 	});
 
 	it("blocks a denylisted table", () => {
-		setEnv({ SNC_TABLE_DENYLIST: "sys_user" });
+		setEnv({ SNOWPASS_TABLE_DENYLIST: "sys_user" });
 
 		const result = enforceToolGuard(fakeTool("create_table_record", { mutates: true }), {
 			table: "SYS_USER",
@@ -143,7 +144,7 @@ describe("enforceToolGuard", () => {
 	});
 
 	it("blocks a configured table-qualified field even on another table's bare name", () => {
-		setEnv({ SNC_FIELD_DENYLIST: "incident.secret" });
+		setEnv({ SNOWPASS_FIELD_DENYLIST: "incident.secret" });
 
 		const qualified = enforceToolGuard(fakeTool("create_table_record", { mutates: true }), {
 			table: "incident",
@@ -159,7 +160,7 @@ describe("enforceToolGuard", () => {
 	});
 
 	it("denies a table outside the allowed scope prefixes", () => {
-		setEnv({ SNC_WRITE_SCOPE_PREFIX: "x_my_app" });
+		setEnv({ SNOWPASS_WRITE_SCOPE_PREFIX: "x_my_app" });
 
 		const denied = enforceToolGuard(fakeTool("create_table_record", { mutates: true }), {
 			table: "incident",
@@ -175,7 +176,7 @@ describe("enforceToolGuard", () => {
 	});
 
 	it("skips the scope-prefix check for metadata guards but still honours the table denylist", () => {
-		setEnv({ SNC_WRITE_SCOPE_PREFIX: "x_my_app" });
+		setEnv({ SNOWPASS_WRITE_SCOPE_PREFIX: "x_my_app" });
 
 		const metadata = enforceToolGuard(
 			fakeTool("create_table_acl", { mutates: true, writeGuard: "metadata", writeTable: "sys_security_acl" }),
@@ -183,7 +184,7 @@ describe("enforceToolGuard", () => {
 		);
 		expect(metadata.ok).toBe(true);
 
-		setEnv({ SNC_WRITE_SCOPE_PREFIX: "x_my_app", SNC_TABLE_DENYLIST: "sys_security_acl" });
+		setEnv({ SNOWPASS_WRITE_SCOPE_PREFIX: "x_my_app", SNOWPASS_TABLE_DENYLIST: "sys_security_acl" });
 		const blocked = enforceToolGuard(
 			fakeTool("create_table_acl", { mutates: true, writeGuard: "metadata", writeTable: "sys_security_acl" }),
 			{ data: { name: "x" } }
@@ -192,7 +193,7 @@ describe("enforceToolGuard", () => {
 	});
 
 	it("returns ok with the resolved target for a non-mutating tool", () => {
-		setEnv({ SNC_WRITE_ENABLED: "false" });
+		setEnv({ SNOWPASS_WRITE_ENABLED: "false" });
 
 		const result = enforceToolGuard(fakeTool("get_table_data"), {
 			table: "incident",
