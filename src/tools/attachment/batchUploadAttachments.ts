@@ -8,6 +8,7 @@ import { createToolResponse } from "@utils/toolHelpers.js";
 import { promises as fs } from "fs";
 import { extname } from "path";
 import { instanceUrlProperty } from "../instanceUrlSchema.js";
+import { attachmentTargetProblem, sizeMismatch } from "./attachmentTarget.js";
 import { defineTool } from "../../toolsets/types.js";
 
 /**
@@ -88,7 +89,7 @@ export async function handleBatchUploadAttachments(args: {
 		}
 
 		// Process each file
-		const processedFiles = [];
+		const processedFiles: { content: Buffer; name: string; contentType: string }[] = [];
 		const errors = [];
 
 		for (let i = 0; i < files.length; i++) {
@@ -181,6 +182,9 @@ export async function handleBatchUploadAttachments(args: {
 			return createToolResponse(null, "No valid files to upload");
 		}
 
+		const targetProblem = await attachmentTargetProblem(tableName, recordSysId, instanceUrl);
+		if (targetProblem) return createToolResponse(null, targetProblem);
+
 		// Upload the attachments
 		const result = await uploadAttachments(
 			tableName,
@@ -190,10 +194,20 @@ export async function handleBatchUploadAttachments(args: {
 			instanceUrl
 		);
 
+		const uploaded: unknown[] = Array.isArray(result) ? result : result.result;
+		const warnings = uploaded
+			.map((attachment, i) => {
+				const w = processedFiles[i]
+					? sizeMismatch(processedFiles[i].content.length, attachment)
+					: undefined;
+				return w ? `${processedFiles[i].name}: ${w}` : undefined;
+			})
+			.filter(Boolean);
 		return createToolResponse({
 			success: true,
+			...(warnings.length ? { warnings } : {}),
 			attachments: result,
-			count: Array.isArray(result) ? result.length : result.result.length
+			count: uploaded.length
 		});
 	} catch (error) {
 		logger.error("Failed to batch upload attachments", { tableName, recordSysId, error });

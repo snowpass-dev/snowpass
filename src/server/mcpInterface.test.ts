@@ -274,7 +274,7 @@ describe("tools over the MCP interface", () => {
 			{
 				sysparm_limit: "2",
 				sysparm_offset: "7",
-				sysparm_query: "active=true^ORDERBYDESCsys_updated_on",
+				sysparm_query: "active=true^ORDERBYDESCsys_updated_on^ORDERBYsys_id",
 				sysparm_fields: "number,state"
 			},
 			true,
@@ -298,7 +298,7 @@ describe("tools over the MCP interface", () => {
 		expect(result.isError).toBeFalsy();
 		expect(getTableRecords).toHaveBeenCalledExactlyOnceWith(
 			"incident",
-			{ sysparm_limit: "100", sysparm_offset: "0" },
+			{ sysparm_limit: "100", sysparm_offset: "0", sysparm_query: "ORDERBYsys_id" },
 			true,
 			undefined
 		);
@@ -326,7 +326,7 @@ describe("tools over the MCP interface", () => {
 
 		expect(getTableRecords).toHaveBeenCalledExactlyOnceWith(
 			"incident",
-			{ sysparm_limit: "20", sysparm_offset: "0" },
+			{ sysparm_limit: "20", sysparm_offset: "0", sysparm_query: "ORDERBYsys_id" },
 			true,
 			undefined
 		);

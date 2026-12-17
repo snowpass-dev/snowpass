@@ -273,7 +273,8 @@ describe("getTableData tool", () => {
 			await handleGetTableData({ table: "incident" });
 
 			const calledUrl = (request as Mock).mock.calls[0][0];
-			expect(calledUrl).not.toContain("sysparm_query=");
+			// Only the sys_id tiebreaker is sent when no filter is given.
+			expect(calledUrl).toContain("sysparm_query=ORDERBYsys_id&");
 		});
 
 		it("should send sysparm_offset on the wire", async () => {

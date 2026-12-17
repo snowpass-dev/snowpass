@@ -60,7 +60,7 @@ describe("compareInstanceData service", () => {
 			"/api/now/table/sys_properties"
 		]);
 		for (const url of urls) {
-			expect(url.searchParams.get("sysparm_query")).toBe("nameLIKEpolicy");
+			expect(url.searchParams.get("sysparm_query")).toBe("nameLIKEpolicy^ORDERBYsys_id");
 			expect(url.searchParams.get("sysparm_limit")).toBe("50");
 			expect(url.searchParams.get("sysparm_offset")).toBe("10");
 			expect(url.searchParams.get("sysparm_fields")).toBe("name,value,sys_id");

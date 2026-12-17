@@ -126,6 +126,29 @@ export function normalizeFields(fields?: string): string | undefined {
 	return list.length > 0 ? list.join(",") : undefined;
 }
 
+/** Offsets at or past this get a note recommending keyset paging. */
+export const DEEP_OFFSET = 10_000;
+
+export const DEEP_OFFSET_NOTE =
+	"Deep offsets are slow and drift when rows are inserted or deleted between pages. " +
+	"To walk a large table, filter on the last sys_id seen instead (query sys_id>LAST with order_by sys_id).";
+
+const SYS_ID_ORDER = /(^|\^)ORDERBY(DESC)?sys_id(?=\^|$)/;
+
+/**
+ * Make offset paging deterministic by ending the ordering on sys_id.
+ *
+ * ServiceNow documents no default order, and ordering on a non-unique field
+ * lets the database return ties in a different order on every page. Measured
+ * on a live instance: paging 2,000 incidents by `ORDERBYpriority` returned
+ * 431 rows twice (and so skipped 431 others); adding `^ORDERBYsys_id`
+ * returned all 2,000 exactly once.
+ */
+export function withStableOrder(query: string): string {
+	if (SYS_ID_ORDER.test(query)) return query;
+	return query ? `${query}^ORDERBYsys_id` : "ORDERBYsys_id";
+}
+
 export interface ListRequestInput extends PaginationInput {
 	query?: string;
 	fields?: string;
@@ -145,7 +168,8 @@ export interface PreparedListRequest {
  *
  * `sysparm_limit`/`sysparm_offset` are always present; ordering is appended to
  * the encoded query as `ORDERBY<field>` / `ORDERBYDESC<field>` after any
- * caller-supplied filter.
+ * caller-supplied filter, and always ends with an `ORDERBYsys_id` tiebreaker
+ * (see `withStableOrder`).
  */
 export function buildListParams(input: ListRequestInput = {}): PreparedListRequest {
 	const page = normalizePagination(input);
@@ -160,9 +184,10 @@ export function buildListParams(input: ListRequestInput = {}): PreparedListReque
 	const orderClause = order.field
 		? `${order.dir === "desc" ? "ORDERBYDESC" : "ORDERBY"}${order.field}`
 		: "";
-	const fullQuery = [query, orderClause].filter(Boolean).join("^");
-	if (fullQuery) {
-		params.sysparm_query = fullQuery;
+	params.sysparm_query = withStableOrder([query, orderClause].filter(Boolean).join("^"));
+
+	if (page.offset >= DEEP_OFFSET) {
+		page.notes.push(DEEP_OFFSET_NOTE);
 	}
 
 	const fields = normalizeFields(input.fields);

@@ -116,6 +116,14 @@ default path and needs nothing from them except completing the SSO they already 
   compare what was stored with what you sent. Don't report a task as done while a
   response says otherwise, and never feed rows from a warned query into updates or
   deletes.
+- **Values are checked before writes.** Choice values must be in the list (labels are
+  mapped to values) and references must point at a real record; a display value like
+  a user's name is sent as that record's sys_id. Pass `skip_value_checks: true` only
+  when you are sure.
+- **Scoped work: pass `scope`.** `create_table_record`, `update_table_record` and
+  `delete_table_record` take `scope`. After writing an application file, check
+  `capturedIn`: it names the update set and app the change landed in, and warns when
+  that is the Default set.
 - **Make creates safe to retry.** Pass `match_on` (e.g. `["name"]`) and `if_exists`
   (`error`, `skip` or `update`) to `create_table_record` so a retry doesn't make a
   duplicate.

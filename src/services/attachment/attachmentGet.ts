@@ -134,6 +134,22 @@ export async function downloadAttachment(sysId: string, instanceUrl?: string) {
 		const arrayBuffer = await response.body.arrayBuffer();
 		const buffer = Buffer.from(arrayBuffer);
 
+		// An attachment held for a security scan (or quarantined) comes back as
+		// an HTML notice page with HTTP 200. Return that as an error, not as the
+		// file, unless the attachment really is HTML.
+		if (/^text\/html\b/i.test(contentType)) {
+			const meta = await getAttachmentMetadata(sysId, false, instanceUrl).catch(() => null);
+			const declared = String(
+				(meta as { content_type?: unknown } | null)?.content_type ?? ""
+			);
+			if (!/^text\/html\b/i.test(declared)) {
+				throw new Error(
+					`attachment_unavailable: the instance returned an HTML page instead of ${declared || "the file"} for attachment ${sysId}. ` +
+						`It is probably pending a security scan or quarantined; try again later or check it in the instance.`
+				);
+			}
+		}
+
 		return {
 			buffer,
 			contentType,

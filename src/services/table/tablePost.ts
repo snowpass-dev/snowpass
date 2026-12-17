@@ -2,6 +2,7 @@
  * ServiceNow Table API - POST operations
  */
 import { requestJson } from "../../utils/jsonRequest.js";
+import { tableResultOrThrow } from "../../utils/snowError.js";
 import { logger, getErrorMessage } from "../../utils/index.js";
 import { withAuthRetry } from "../../auth/index.js";
 
@@ -47,7 +48,9 @@ export async function createTableRecord(
 			);
 		}
 
-		const responseData = (await response.body.json()) as any;
+		const responseData = {
+			result: tableResultOrThrow(await response.body.json(), response.statusCode)
+		};
 
 		// Return the appropriate structure based on whether headers are requested
 		if (returnHeaders) {

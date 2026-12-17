@@ -212,7 +212,7 @@ describe("getSystemLogs tool", () => {
 		const query = calledUrl.searchParams.get("sysparm_query") ?? "";
 		// Decoded: sys_created_on>=2026-10-07 15:00:00^level=2^source=sn_aci^sys_class_name=syslog_app_scope^ORDERBYDESCsys_created_on
 		expect(query).toBe(
-			"sys_created_on>=2026-10-07 15:00:00^level=2^source=sn_aci^sys_class_name=syslog_app_scope^ORDERBYDESCsys_created_on"
+			"sys_created_on>=2026-10-07 15:00:00^level=2^source=sn_aci^sys_class_name=syslog_app_scope^ORDERBYDESCsys_created_on^ORDERBYsys_id"
 		);
 		expect(calledUrl.searchParams.get("sysparm_limit")).toBe("20");
 		expect(calledUrl.searchParams.get("sysparm_offset")).toBe("0");

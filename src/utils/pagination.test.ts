@@ -134,8 +134,26 @@ describe("buildListParams", () => {
 
 		expect(params.sysparm_limit).toBe("20");
 		expect(params.sysparm_offset).toBe("0");
-		expect(params.sysparm_query).toBeUndefined();
+		// A bare sys_id order keeps offset paging deterministic.
+		expect(params.sysparm_query).toBe("ORDERBYsys_id");
 		expect(params.sysparm_fields).toBeUndefined();
+	});
+
+	it("ends every ordering with a sys_id tiebreaker, once", () => {
+		expect(buildListParams({ order_by: "priority" }).params.sysparm_query).toBe(
+			"ORDERBYpriority^ORDERBYsys_id"
+		);
+		expect(buildListParams({ query: "active=true^ORDERBYstate" }).params.sysparm_query).toBe(
+			"active=true^ORDERBYstate^ORDERBYsys_id"
+		);
+		expect(buildListParams({ order_by: "sys_id", order_dir: "desc" }).params.sysparm_query).toBe(
+			"ORDERBYDESCsys_id"
+		);
+	});
+
+	it("notes that deep offsets drift and suggests keyset paging", () => {
+		const { page } = buildListParams({ offset: 20000 });
+		expect(page.notes.join(" ")).toContain("sys_id>LAST");
 	});
 
 	it("carries the requested offset and the clamped limit", () => {
@@ -151,7 +169,7 @@ describe("buildListParams", () => {
 	it("maps order_by to ORDERBY appended to the query", () => {
 		const { params } = buildListParams({ query: "state=1", order_by: "sys_updated_on" });
 
-		expect(params.sysparm_query).toBe("state=1^ORDERBYsys_updated_on");
+		expect(params.sysparm_query).toBe("state=1^ORDERBYsys_updated_on^ORDERBYsys_id");
 	});
 
 	it("maps order_by + order_dir desc to ORDERBYDESC appended to the query", () => {
@@ -161,19 +179,19 @@ describe("buildListParams", () => {
 			order_dir: "desc"
 		});
 
-		expect(params.sysparm_query).toBe("state=1^ORDERBYDESCsys_updated_on");
+		expect(params.sysparm_query).toBe("state=1^ORDERBYDESCsys_updated_on^ORDERBYsys_id");
 	});
 
 	it("emits a standalone ordering clause when no query is given", () => {
 		const { params } = buildListParams({ order_by: "number", order_dir: "desc" });
 
-		expect(params.sysparm_query).toBe("ORDERBYDESCnumber");
+		expect(params.sysparm_query).toBe("ORDERBYDESCnumber^ORDERBYsys_id");
 	});
 
 	it("keeps ordering off the wire when order_by is absent", () => {
 		const { params } = buildListParams({ query: "state=1", order_dir: "desc" });
 
-		expect(params.sysparm_query).toBe("state=1");
+		expect(params.sysparm_query).toBe("state=1^ORDERBYsys_id");
 	});
 
 	it("passes fields through to sysparm_fields and skips blanks", () => {

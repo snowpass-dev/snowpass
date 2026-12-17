@@ -18,11 +18,15 @@ export async function deleteTableRecord(
 	table: string,
 	sysId: string,
 	returnHeaders = false,
-	instanceUrl?: string
+	instanceUrl?: string,
+	params?: Record<string, string>
 ) {
 	try {
 		const response: any = await withAuthRetry(instanceUrl, async ({ baseUrl, authHeaders }) => {
 			const url = new URL(`/api/now/table/${table}/${sysId}`, baseUrl);
+			Object.entries(params ?? {}).forEach(([key, value]) =>
+				url.searchParams.set(key, value)
+			);
 			return requestJson(url.toString(), {
 				method: "DELETE",
 				headers: {

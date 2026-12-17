@@ -99,7 +99,7 @@ describe("getTableAcls tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith(
 				"sys_security_acl",
 				expect.objectContaining({
-					sysparm_query: "name=incident"
+					sysparm_query: "name=incident^ORDERBYsys_id"
 				}),
 				true, undefined);
 		});
@@ -162,7 +162,7 @@ describe("getTableAcls tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith(
 				"sys_security_acl",
 				expect.objectContaining({
-					sysparm_query: "name=sys_user"
+					sysparm_query: "name=sys_user^ORDERBYsys_id"
 				}),
 				true, undefined);
 		});

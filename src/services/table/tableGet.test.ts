@@ -349,7 +349,8 @@ describe("tableGet", () => {
 			await getTableRecordCount("incident");
 
 			const calledUrl = (request as Mock).mock.calls[0][0];
-			expect(calledUrl).toContain("sysparm_count=true");
+			// X-Total-Count carries the count; sysparm_count is not a Table API parameter.
+			expect(calledUrl).not.toContain("sysparm_count");
 			expect(calledUrl).toContain("sysparm_limit=1");
 		});
 
@@ -372,7 +373,7 @@ describe("tableGet", () => {
 			expect(calledUrl).toContain("sysparm_query=state%3D1");
 		});
 
-		it("should return 0 when count header is missing", async () => {
+		it("should fail, not report zero, when the count header is missing", async () => {
 			(request as Mock).mockResolvedValueOnce(
 				createMockResponse({
 					body: { result: [] }
@@ -380,9 +381,45 @@ describe("tableGet", () => {
 				})
 			);
 
-			const count = await getTableRecordCount("empty_table");
+			await expect(getTableRecordCount("empty_table")).rejects.toThrow("count_unavailable");
+		});
 
-			expect(count).toBe(0);
+		it("should report a real zero count", async () => {
+			(request as Mock).mockResolvedValueOnce(
+				createMockResponse({ body: { result: [] }, headers: { "x-total-count": "0" } })
+			);
+
+			expect(await getTableRecordCount("empty_table")).toBe(0);
+		});
+	});
+
+	describe("Table API response handling", () => {
+		it("asks the instance not to build the pagination Link header", async () => {
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ body: { result: [] } }));
+			await getTableRecords("incident", { sysparm_limit: "1" });
+			expect((request as Mock).mock.calls[0][0]).toContain(
+				"sysparm_suppress_pagination_header=true"
+			);
+		});
+
+		it("refuses a URL over 8 KB before sending it", async () => {
+			const ids = Array.from({ length: 300 }, (_, i) => i.toString(16).padStart(32, "0"));
+			await expect(
+				getTableRecords("incident", { sysparm_query: `sys_idIN${ids.join(",")}` })
+			).rejects.toThrow("query_too_long");
+			expect(request).not.toHaveBeenCalled();
+		});
+
+		it("treats an HTTP 200 carrying an error body as a failure", async () => {
+			(request as Mock).mockResolvedValueOnce(
+				createMockResponse({
+					body: {
+						error: { message: "Transaction cancelled: maximum execution time exceeded" },
+						status: "failure"
+					}
+				})
+			);
+			await expect(getTableRecords("syslog")).rejects.toThrow(/narrow it with an indexed filter/i);
 		});
 	});
 });

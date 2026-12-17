@@ -86,9 +86,7 @@ function launchAttempts(): LaunchAttempt[] {
 	return attempts;
 }
 
-type LaunchedContext = Awaited<
-	ReturnType<PlaywrightChromium["launchPersistentContext"]>
->;
+type LaunchedContext = Awaited<ReturnType<PlaywrightChromium["launchPersistentContext"]>>;
 
 async function launchContext(headless: boolean): Promise<LaunchedContext> {
 	const chromium = await loadChromium();
@@ -103,7 +101,9 @@ async function launchContext(headless: boolean): Promise<LaunchedContext> {
 				args: ["--no-first-run", "--no-default-browser-check"]
 			});
 		} catch (error) {
-			failures.push(`${attempt.label}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+			failures.push(
+				`${attempt.label}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`
+			);
 		}
 	}
 	throw new Error(
@@ -143,9 +143,12 @@ async function tokenIsAuthenticated(
 ): Promise<boolean> {
 	try {
 		const status = await page.evaluate(async (userToken) => {
-			const res = await fetch("/api/now/table/sys_user?sysparm_limit=1&sysparm_fields=sys_id", {
-				headers: { "X-UserToken": userToken, Accept: "application/json" }
-			});
+			const res = await fetch(
+				"/api/now/table/sys_user?sysparm_limit=1&sysparm_fields=sys_id",
+				{
+					headers: { "X-UserToken": userToken, Accept: "application/json" }
+				}
+			);
 			return res.status;
 		}, token);
 		return status !== 401;
@@ -217,7 +220,10 @@ export async function captureInstanceSession(
 			for (;;) {
 				const entry = await captureFromContext(context, origin);
 				if (entry) {
-					logger.info("Captured browser session", { origin, interactive: options.interactive });
+					logger.info("Captured browser session", {
+						origin,
+						interactive: options.interactive
+					});
 					return entry;
 				}
 				if (Date.now() >= deadline || context.pages().length === 0) {

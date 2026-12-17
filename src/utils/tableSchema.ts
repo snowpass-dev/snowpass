@@ -16,6 +16,12 @@ export interface ColumnInfo {
 	internalType: string;
 	/** Target table when the column is a reference. */
 	reference?: string;
+	/** Display field of the reference target (e.g. sys_user.name). */
+	referenceDisplayField?: string;
+	/** UI choice type: 1/3 are fixed dropdowns, 2 accepts free text. */
+	choiceType?: number;
+	/** Valid choices, when the column has a choice list. */
+	choices?: { value: string; label: string }[];
 }
 
 export type ColumnMap = Map<string, ColumnInfo>;
@@ -48,10 +54,24 @@ export async function getTableColumns(
 		if (raw && typeof raw === "object" && Object.keys(raw).length > 0) {
 			columns = new Map();
 			for (const [name, info] of Object.entries(raw as Record<string, any>)) {
+				const choices = Array.isArray(info?.choices)
+					? (info.choices as any[])
+							.filter((c) => c && typeof c.value === "string" && c.value !== "")
+							.map((c) => ({
+								value: String(c.value),
+								label: String(c.label ?? c.value)
+							}))
+					: undefined;
 				columns.set(name, {
 					name,
 					internalType: String(info?.internal_type ?? info?.type ?? ""),
-					reference: info?.reference ? String(info.reference) : undefined
+					reference: info?.reference ? String(info.reference) : undefined,
+					referenceDisplayField: info?.reference_display_field
+						? String(info.reference_display_field)
+						: undefined,
+					choiceType:
+						typeof info?.choice_type === "number" ? info.choice_type : undefined,
+					choices: choices && choices.length > 0 ? choices : undefined
 				});
 			}
 		}

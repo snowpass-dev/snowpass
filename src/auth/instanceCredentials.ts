@@ -24,10 +24,7 @@
 import { logger } from "@utils/logger.js";
 import { getErrorMessage } from "@utils/error.js";
 import { SNOWPASS_CONFIG } from "@config/index.js";
-import {
-	captureInstanceSession,
-	INTERACTIVE_CAPTURE_TIMEOUT_MS
-} from "./browserLogin.js";
+import { captureInstanceSession, INTERACTIVE_CAPTURE_TIMEOUT_MS } from "./browserLogin.js";
 import {
 	clearTombstone,
 	dropSecret,
@@ -36,12 +33,14 @@ import {
 	listInstanceSummaries,
 	putSecret,
 	recordVerification,
-	clearAllSecrets
+	clearAllSecrets,
+	replaceSecretInMemory
 } from "./localCredentialStore.js";
 import {
 	CredentialStoreMissingError,
 	CredentialStoreResponseError,
 	normalizeOrigin,
+	newGenerationId,
 	type CredentialVerification,
 	type SecretCredentialEntry,
 	type SecretEntryState,
@@ -105,7 +104,10 @@ const freshness: Map<string, number> = new Map();
 const pendingAuthFlows: Map<string, Promise<InstanceEntry>> = new Map();
 
 /** Join the in-progress flow for `key`, or start one with `start`. */
-function joinOrStartAuthFlow(key: string, start: () => Promise<InstanceEntry>): Promise<InstanceEntry> {
+function joinOrStartAuthFlow(
+	key: string,
+	start: () => Promise<InstanceEntry>
+): Promise<InstanceEntry> {
 	const existing = pendingAuthFlows.get(key);
 	if (existing) {
 		logger.info("Joining in-progress browser auth flow", { flow: key });
@@ -398,4 +400,76 @@ export function missingInstanceGuidance(): string {
 /** Re-export kept for convenience in config-aware callers. */
 export function configuredBaseOrigin(): string | null {
 	return originOf(SNOWPASS_CONFIG.baseUrl);
+}
+
+/**
+ * Adopt a session token the instance handed back on a 401.
+ *
+ * When the session is still valid but the X-UserToken sent is stale or
+ * missing, ServiceNow answers 401 with `X-Is-Logged-In: true` and the
+ * session's current token in `X-UserToken-Response` (verified on a live
+ * instance; retrying with it succeeds). The adopted token is a new
+ * credential generation, so the bounded recovery still sees it as different.
+ * Returns null when the held entry has moved on since `ctx` was resolved.
+ */
+export function adoptRotatedToken(ctx: InstanceContext, token: string): InstanceContext | null {
+	const origin = ctx.credentialOrigin;
+	if (!origin || !ctx.generationId || !token) return null;
+	const entry = getSecret(origin);
+	if (!entry || entry.generationId !== ctx.generationId || entry.token === token) return null;
+	const next: InstanceEntry = { ...entry, token, generationId: newGenerationId() };
+	putSecret(next);
+	freshness.set(origin, Date.now());
+	return buildContext(origin, next);
+}
+
+/**
+ * Apply re-issued cookie values from a response's Set-Cookie headers to the
+ * held session, as a browser would. Only cookies already in the held Cookie
+ * header are updated; nothing new is added and nothing is removed.
+ */
+export function refreshSessionCookies(
+	ctx: InstanceContext,
+	setCookie: string | string[] | undefined
+): void {
+	const origin = ctx.credentialOrigin;
+	if (!origin || !ctx.generationId || !setCookie) return;
+	const entry = getSecret(origin);
+	if (!entry || entry.generationId !== ctx.generationId || !entry.cookie) return;
+	const merged = mergeCookieHeader(
+		entry.cookie,
+		Array.isArray(setCookie) ? setCookie : [setCookie]
+	);
+	if (merged !== entry.cookie) replaceSecretInMemory({ ...entry, cookie: merged });
+}
+
+/** Exported for tests. */
+export function mergeCookieHeader(cookieHeader: string, setCookies: string[]): string {
+	const jar = cookieHeader
+		.split(";")
+		.map((part) => part.trim())
+		.filter(Boolean)
+		.map((part) => {
+			const eq = part.indexOf("=");
+			return eq === -1
+				? { name: part, value: "" }
+				: { name: part.slice(0, eq), value: part.slice(eq + 1) };
+		});
+	for (const raw of setCookies) {
+		const [pair, ...attrs] = raw.split(";");
+		const eq = pair.indexOf("=");
+		if (eq <= 0) continue;
+		const name = pair.slice(0, eq).trim();
+		const value = pair.slice(eq + 1).trim();
+		const expired = attrs.some((attr) => {
+			const [key, val = ""] = attr.split("=").map((x) => x.trim());
+			if (/^max-age$/i.test(key)) return Number(val) <= 0;
+			if (/^expires$/i.test(key)) return Date.parse(val) < Date.now();
+			return false;
+		});
+		if (!value || expired) continue;
+		const existing = jar.find((cookie) => cookie.name === name);
+		if (existing) existing.value = value;
+	}
+	return jar.map(({ name, value }) => `${name}=${value}`).join("; ");
 }

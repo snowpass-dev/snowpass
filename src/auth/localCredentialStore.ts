@@ -125,6 +125,16 @@ export function putSecret(entry: SecretCredentialEntry): void {
 	saveMetadata(data);
 }
 
+/**
+ * Replace the in-memory secret without touching metadata. For refreshes of
+ * the same generation (cookie values the instance re-issued), which happen on
+ * every response and must not rewrite the metadata file.
+ */
+export function replaceSecretInMemory(entry: SecretCredentialEntry): void {
+	if (secrets.get(entry.instanceUrl)?.generationId !== entry.generationId) return;
+	secrets.set(entry.instanceUrl, entry);
+}
+
 /** Drop the in-memory secret for one origin (metadata untouched). */
 export function dropSecret(origin: string): void {
 	secrets.delete(origin);

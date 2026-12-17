@@ -59,6 +59,7 @@ describe("getSpWidgets tool", () => {
 				{
 					sysparm_limit: "20",
 					sysparm_offset: "0",
+					sysparm_query: "ORDERBYsys_id",
 					sysparm_fields: "sys_id,name,id,description,category"
 				},
 				false,
@@ -78,7 +79,7 @@ describe("getSpWidgets tool", () => {
 				{
 					sysparm_limit: "20",
 					sysparm_offset: "0",
-					sysparm_query: "nameLIKEClock",
+					sysparm_query: "nameLIKEClock^ORDERBYsys_id",
 					sysparm_fields: "sys_id,name,id,description,category"
 				},
 				false,
@@ -96,7 +97,7 @@ describe("getSpWidgets tool", () => {
 				{
 					sysparm_limit: "20",
 					sysparm_offset: "0",
-					sysparm_query: "category=Time",
+					sysparm_query: "category=Time^ORDERBYsys_id",
 					sysparm_fields: "sys_id,name,id,description,category"
 				},
 				false,
@@ -114,7 +115,7 @@ describe("getSpWidgets tool", () => {
 				{
 					sysparm_limit: "20",
 					sysparm_offset: "0",
-					sysparm_query: "active=true^nameLIKEClock^category=Time",
+					sysparm_query: "active=true^nameLIKEClock^category=Time^ORDERBYsys_id",
 					sysparm_fields: "sys_id,name,id,description,category"
 				},
 				false,
@@ -132,6 +133,7 @@ describe("getSpWidgets tool", () => {
 				{
 					sysparm_limit: "5",
 					sysparm_offset: "0",
+					sysparm_query: "ORDERBYsys_id",
 					sysparm_fields: "sys_id,name,id,description,category"
 				},
 				false,
@@ -149,6 +151,7 @@ describe("getSpWidgets tool", () => {
 				{
 					sysparm_limit: "20",
 					sysparm_offset: "0",
+					sysparm_query: "ORDERBYsys_id",
 					sysparm_fields: "sys_id,name,template"
 				},
 				false,

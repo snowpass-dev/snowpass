@@ -2,6 +2,7 @@
  * ServiceNow Table API - PATCH operations
  */
 import { requestJson } from "../../utils/jsonRequest.js";
+import { tableResultOrThrow } from "../../utils/snowError.js";
 import { logger, getErrorMessage } from "../../utils/index.js";
 import { withAuthRetry } from "../../auth/index.js";
 
@@ -19,11 +20,15 @@ export async function updateTableRecord(
 	sysId: string,
 	data: Record<string, any>,
 	returnHeaders = false,
-	instanceUrl?: string
+	instanceUrl?: string,
+	params?: Record<string, string>
 ) {
 	try {
 		const response = await withAuthRetry(instanceUrl, async ({ baseUrl, authHeaders }) => {
 			const url = new URL(`/api/now/table/${table}/${sysId}`, baseUrl);
+			Object.entries(params ?? {}).forEach(([key, value]) =>
+				url.searchParams.set(key, value)
+			);
 			return requestJson(url.toString(), {
 				method: "PATCH",
 				headers: {
@@ -42,7 +47,9 @@ export async function updateTableRecord(
 			);
 		}
 
-		const responseData = (await response.body.json()) as any;
+		const responseData = {
+			result: tableResultOrThrow(await response.body.json(), response.statusCode)
+		};
 
 		// Return the appropriate structure based on whether headers are requested
 		if (returnHeaders) {

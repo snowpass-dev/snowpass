@@ -53,6 +53,7 @@ describe("getSpPages tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith("sp_page", {
 				sysparm_limit: "20",
 				sysparm_offset: "0",
+				sysparm_query: "ORDERBYsys_id",
 				sysparm_fields: "sys_id,id,title,short_description,category"
 			}, false, undefined);
 			expect(result.isError).toBeUndefined();
@@ -66,7 +67,7 @@ describe("getSpPages tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith("sp_page", {
 				sysparm_limit: "20",
 				sysparm_offset: "0",
-				sysparm_query: "titleLIKEHome",
+				sysparm_query: "titleLIKEHome^ORDERBYsys_id",
 				sysparm_fields: "sys_id,id,title,short_description,category"
 			}, false, undefined);
 		});
@@ -79,7 +80,7 @@ describe("getSpPages tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith("sp_page", {
 				sysparm_limit: "20",
 				sysparm_offset: "0",
-				sysparm_query: "category=kb",
+				sysparm_query: "category=kb^ORDERBYsys_id",
 				sysparm_fields: "sys_id,id,title,short_description,category"
 			}, false, undefined);
 		});
@@ -92,7 +93,7 @@ describe("getSpPages tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith("sp_page", {
 				sysparm_limit: "20",
 				sysparm_offset: "0",
-				sysparm_query: "active=true^titleLIKEHome^category=main",
+				sysparm_query: "active=true^titleLIKEHome^category=main^ORDERBYsys_id",
 				sysparm_fields: "sys_id,id,title,short_description,category"
 			}, false, undefined);
 		});
@@ -105,6 +106,7 @@ describe("getSpPages tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith("sp_page", {
 				sysparm_limit: "10",
 				sysparm_offset: "0",
+				sysparm_query: "ORDERBYsys_id",
 				sysparm_fields: "sys_id,id,title,short_description,category"
 			}, false, undefined);
 		});
@@ -117,6 +119,7 @@ describe("getSpPages tool", () => {
 			expect(getTableRecords).toHaveBeenCalledWith("sp_page", {
 				sysparm_limit: "20",
 				sysparm_offset: "0",
+				sysparm_query: "ORDERBYsys_id",
 				sysparm_fields: "sys_id,title,css"
 			}, false, undefined);
 		});

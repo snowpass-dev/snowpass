@@ -11,6 +11,8 @@ import {
 } from "../../services/index.js";
 import { verifyWrite } from "@utils/writeVerify.js";
 import { getTableColumns } from "@utils/tableSchema.js";
+import { checkWriteValues } from "@utils/valueCheck.js";
+import { findUpdateSetCapture } from "@utils/updateSetCapture.js";
 import { logger } from "@utils/index.js";
 import { createToolResponse } from "@utils/toolHelpers.js";
 import { resolveScopeToSysId } from "@utils/scopeResolver.js";
@@ -57,6 +59,11 @@ export const createTableRecordTool: Tool = {
 				default: "error",
 				description:
 					"What to do when `match_on` finds a record: 'error' (default) stops, 'skip' returns the existing record unchanged, 'update' applies `data` to it."
+			},
+			skip_value_checks: {
+				type: "boolean",
+				description:
+					"Send choice and reference values without checking them first. By default Snowpass refuses choice values that are not in the list (ServiceNow ignores them silently) and references to records that do not exist (ServiceNow stores them anyway)."
 			},
 			instanceUrl: instanceUrlProperty
 		},
@@ -164,16 +171,18 @@ export async function handleCreateTableRecord(args: {
 	dry_run?: boolean;
 	match_on?: string[];
 	if_exists?: "error" | "skip" | "update";
+	skip_value_checks?: boolean;
 	instanceUrl?: string;
 }) {
+	let data = args.data;
 	const {
 		table,
-		data,
 		scope,
 		validateMandatoryFields = true,
 		dry_run,
 		match_on,
 		if_exists = "error",
+		skip_value_checks,
 		instanceUrl
 	} = args;
 	logger.info("Creating table record", { table, validateMandatoryFields });
@@ -206,9 +215,29 @@ export async function handleCreateTableRecord(args: {
 		// Resolve the scope to a sys_id if provided
 		const resolvedScope = scope ? await resolveScopeToSysId(scope, instanceUrl) : "";
 		if (scope && !resolvedScope) {
-			logger.warn("Could not resolve scope, will proceed without scope", {
-				providedScope: scope
-			});
+			// ServiceNow accepts an unknown scope silently and the record lands
+			// in no application, so stop instead of guessing.
+			return createToolResponse(
+				null,
+				`Scope "${scope}" was not found on the instance. Nothing was created. Pass a valid sys_id, scope name or app name.`
+			);
+		}
+
+		let valueNotes: string[] = [];
+		if (!skip_value_checks) {
+			const checked = await checkWriteValues(
+				data,
+				await getTableColumns(resolvedTable!, instanceUrl),
+				instanceUrl
+			);
+			if (checked.errors.length > 0) {
+				return createToolResponse(
+					null,
+					`Nothing was written. ${checked.errors.join(" ")} Fix the values, or pass skip_value_checks=true to send them unchanged.`
+				);
+			}
+			data = checked.data;
+			valueNotes = checked.notes;
 		}
 
 		if (match_on && match_on.length > 0) {
@@ -252,7 +281,8 @@ export async function handleCreateTableRecord(args: {
 					ids[0],
 					data,
 					false,
-					instanceUrl
+					instanceUrl,
+					resolvedScope ? { sysparm_transaction_scope: resolvedScope } : {}
 				);
 				const verification = await verifyWrite({
 					table: resolvedTable!,
@@ -264,6 +294,7 @@ export async function handleCreateTableRecord(args: {
 				return createToolResponse({
 					success: true,
 					action: "updated",
+					...(valueNotes.length ? { valueNotes } : {}),
 					verified: verification.verified,
 					...(verification.warning ? { warning: verification.warning } : {}),
 					...(!verification.verified || verification.journal.length
@@ -285,9 +316,11 @@ export async function handleCreateTableRecord(args: {
 			});
 		}
 
-		const params: Record<string, string> = {
-			sysparm_transaction_scope: resolvedScope || ""
-		};
+		// Send a scope only when one was asked for: an explicit scope stops the
+		// platform from choosing the record's own scope.
+		const params: Record<string, string> = resolvedScope
+			? { sysparm_transaction_scope: resolvedScope }
+			: {};
 
 		// Make the POST request to create the record
 		const result = await createTableRecord(resolvedTable!, data, params, false, instanceUrl);
@@ -299,9 +332,18 @@ export async function handleCreateTableRecord(args: {
 			instanceUrl
 		});
 
+		const capture = await findUpdateSetCapture({
+			saved: result,
+			columns: await getTableColumns(resolvedTable!, instanceUrl),
+			expectedScope: resolvedScope ? { sysId: resolvedScope } : null,
+			instanceUrl
+		});
+
 		return createToolResponse({
 			success: true,
 			...(match_on && match_on.length > 0 ? { action: "created" } : {}),
+			...(capture ? { capturedIn: capture } : {}),
+			...(valueNotes.length ? { valueNotes } : {}),
 			verified: verification.verified,
 			...(verification.warning ? { warning: verification.warning } : {}),
 			...(!verification.verified || verification.journal.length

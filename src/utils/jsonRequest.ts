@@ -15,6 +15,7 @@ export type NonJsonResponseKind =
 	| "redirect"
 	| "auth_page"
 	| "gateway_error"
+	| "request_too_large"
 	| "unexpected_content_type";
 
 /** Where a hibernated or reclaimed developer instance redirects to. */
@@ -92,6 +93,11 @@ function describe(d: {
 			return (
 				`${got}${type} from a proxy or gateway, not from the ServiceNow REST API. The instance may be ` +
 				`starting, upgrading or down; retry later.`
+			);
+		case "request_too_large":
+			return (
+				`${got}: the request URL is too long for the instance (it refuses URLs over about 8 KB). ` +
+				`Split the query into smaller calls, e.g. about 200 sys_ids per sys_idIN list.`
 			);
 		case "redirect":
 			return `${got}${target} instead of JSON. Check that instanceUrl is the instance's canonical origin.`;
@@ -183,16 +189,69 @@ export async function assertJsonResponse(
 	const body = await sniffBody(response);
 	const kind: NonJsonResponseKind = AUTH_PAGE_BODY.test(body)
 		? "auth_page"
-		: statusCode >= 500
-			? "gateway_error"
-			: "unexpected_content_type";
+		: statusCode === 414
+			? "request_too_large"
+			: statusCode >= 500
+				? "gateway_error"
+				: "unexpected_content_type";
 	throw new NonJsonResponseError({ kind, instanceUrl, statusCode, contentType: mediaType });
+}
+
+/** Reads retried after a 429/503, at most. */
+export const MAX_THROTTLE_RETRIES = 3;
+/** A Retry-After longer than this is not waited out; the caller gets the error. */
+export const MAX_THROTTLE_WAIT_MS = 20_000;
+
+let sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Test hook: replace the delay used between throttle retries. */
+export function setThrottleSleepForTests(fn: (ms: number) => Promise<void>): void {
+	sleep = fn;
+}
+
+/**
+ * How long to wait before retrying a throttled request, or null to give up.
+ *
+ * Rate-limit rules answer 429 with Retry-After in seconds; an exhausted
+ * API semaphore queue answers 429 or 503, sometimes without it. Without the
+ * header, back off exponentially with jitter.
+ */
+export function throttleDelayMs(retryAfter: string | undefined, attempt: number): number | null {
+	if (retryAfter !== undefined && retryAfter.trim() !== "") {
+		const seconds = Number(retryAfter);
+		const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now();
+		if (!Number.isFinite(ms)) return null;
+		return ms > MAX_THROTTLE_WAIT_MS ? null : Math.max(0, ms);
+	}
+	return Math.min(MAX_THROTTLE_WAIT_MS, 1000 * 2 ** attempt) + Math.floor(Math.random() * 250);
 }
 
 /**
  * undici `request()` for an endpoint that must answer in JSON. Use it inside
  * the `withAuthRetry` callback in place of `request()`.
+ *
+ * Throttled reads (429/503 on GET or HEAD) are retried up to
+ * MAX_THROTTLE_RETRIES times, honouring Retry-After. Writes are never
+ * retried here: a throttled POST may or may not have been applied, and only
+ * the caller can check that.
  */
 export async function requestJson(url: string, options: RequestOptions): Promise<ResponseData> {
-	return assertJsonResponse(await request<null>(url, options), url);
+	const method = String(options.method ?? "GET").toUpperCase();
+	const retryable = method === "GET" || method === "HEAD";
+	for (let attempt = 0; ; attempt++) {
+		const response = await request<null>(url, options);
+		if (
+			retryable &&
+			(response.statusCode === 429 || response.statusCode === 503) &&
+			attempt < MAX_THROTTLE_RETRIES
+		) {
+			const delay = throttleDelayMs(header(response, "retry-after"), attempt);
+			if (delay !== null) {
+				await discardBody(response);
+				await sleep(delay);
+				continue;
+			}
+		}
+		return assertJsonResponse(response, url);
+	}
 }

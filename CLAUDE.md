@@ -56,7 +56,10 @@ npm run inspect        # MCP Inspector against the working tree
   (1) silent re-capture, retry if the generation changed; (2) record the rejection
   (mandatory write — a failure stops recovery), one interactive re-auth, one retry;
   a second 401 throws `credential_rejected` (`stale` vs `fresh_capture`). At most one
-  retry and one login window per action.
+  retry and one login window per action, plus one exception: a 401 that says the
+  session is still logged in and returns a new token (`X-UserToken-Response`) gets one
+  browser-free retry with that token first. Response `Set-Cookie` values refresh the
+  held cookies in memory (same generation, never written to disk).
 - [src/auth/contextResolver.ts](src/auth/contextResolver.ts) — per-call context:
   `instanceUrl` → origin-keyed store; no `instanceUrl` + browser type → `SNOWPASS_BASE_URL`
   through the same store; no `instanceUrl` + basic/token/oauth → `AuthService`

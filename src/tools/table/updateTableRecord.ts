@@ -7,6 +7,10 @@ import { logger } from "@utils/index.js";
 import { createToolResponse } from "@utils/toolHelpers.js";
 import { diffFields } from "@utils/preview.js";
 import { verifyWrite } from "@utils/writeVerify.js";
+import { checkWriteValues } from "@utils/valueCheck.js";
+import { resolveScope } from "@utils/scopeResolver.js";
+import { findUpdateSetCapture } from "@utils/updateSetCapture.js";
+import { getTableColumns } from "@utils/tableSchema.js";
 import { instanceUrlProperty } from "../instanceUrlSchema.js";
 import { defineTool } from "../../toolsets/types.js";
 
@@ -44,6 +48,16 @@ export const updateTableRecordTool: Tool = {
 			dry_run: {
 				type: "boolean",
 				description: "Preview the fields that would change without writing anything."
+			},
+			scope: {
+				type: "string",
+				description:
+					"Application scope to make the write in (sys_id, scope name like x_acme_app, or app name). Send it when changing records of a scoped app; without it the write runs in the session's current scope."
+			},
+			skip_value_checks: {
+				type: "boolean",
+				description:
+					"Send choice and reference values without checking them first. By default Snowpass refuses choice values that are not in the list (ServiceNow ignores them silently) and references to records that do not exist (ServiceNow stores them anyway)."
 			},
 			instanceUrl: instanceUrlProperty
 		},
@@ -140,9 +154,20 @@ export async function handleUpdateTableRecord(args: {
 	data: Record<string, any>;
 	validateMandatoryFields?: boolean;
 	dry_run?: boolean;
+	skip_value_checks?: boolean;
+	scope?: string;
 	instanceUrl?: string;
 }) {
-	const { table, sys_id, data, validateMandatoryFields = false, dry_run, instanceUrl } = args;
+	const {
+		table,
+		sys_id,
+		scope,
+		validateMandatoryFields = false,
+		dry_run,
+		skip_value_checks,
+		instanceUrl
+	} = args;
+	let data = args.data;
 	logger.info("Updating table record", { table, sys_id, validateMandatoryFields });
 
 	try {
@@ -160,6 +185,38 @@ export async function handleUpdateTableRecord(args: {
 				});
 				return createToolResponse(null, errorMessage);
 			}
+		}
+
+		let resolvedScope: { sysId: string; scope?: string } | null = null;
+		if (scope) {
+			const found = await resolveScope(scope, instanceUrl);
+			if (!found) {
+				return createToolResponse(
+					null,
+					`Scope "${scope}" was not found on the instance. Nothing was written. ServiceNow accepts an unknown scope silently and makes the change in no application, so pass a valid sys_id, scope name or app name.`
+				);
+			}
+			resolvedScope = { sysId: found.sysId, scope: found.scopeString };
+		}
+		const scopeParams: Record<string, string> = resolvedScope
+			? { sysparm_transaction_scope: resolvedScope.sysId }
+			: {};
+
+		let valueNotes: string[] = [];
+		if (!skip_value_checks) {
+			const checked = await checkWriteValues(
+				data,
+				await getTableColumns(table, instanceUrl),
+				instanceUrl
+			);
+			if (checked.errors.length > 0) {
+				return createToolResponse(
+					null,
+					`Nothing was written. ${checked.errors.join(" ")} Fix the values, or pass skip_value_checks=true to send them unchanged.`
+				);
+			}
+			data = checked.data;
+			valueNotes = checked.notes;
 		}
 
 		if (dry_run) {
@@ -181,7 +238,14 @@ export async function handleUpdateTableRecord(args: {
 		}
 
 		// Make the PATCH request to update the record
-		const result = await updateTableRecord(table, sys_id, data, false, instanceUrl);
+		const result = await updateTableRecord(
+			table,
+			sys_id,
+			data,
+			false,
+			instanceUrl,
+			scopeParams
+		);
 		const verification = await verifyWrite({
 			table,
 			sysId: sys_id,
@@ -190,10 +254,19 @@ export async function handleUpdateTableRecord(args: {
 			instanceUrl
 		});
 
+		const capture = await findUpdateSetCapture({
+			saved: result,
+			columns: await getTableColumns(table, instanceUrl),
+			expectedScope: resolvedScope,
+			instanceUrl
+		});
+
 		return createToolResponse({
 			success: true,
+			...(capture ? { capturedIn: capture } : {}),
 			verified: verification.verified,
 			...(verification.warning ? { warning: verification.warning } : {}),
+			...(valueNotes.length ? { valueNotes } : {}),
 			...(!verification.verified || verification.journal.length
 				? { verification: { ...verification, warning: undefined } }
 				: {}),

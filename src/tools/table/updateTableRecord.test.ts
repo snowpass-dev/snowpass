@@ -36,6 +36,13 @@ vi.mock("../../services/index.js", async (importOriginal) => {
 	return { ...actual, updateTableRecord: vi.fn(actual.updateTableRecord) };
 });
 
+// Schema lookups (value checks, write verification) are covered in their own
+// tests; here they report "unknown" so the canned responses reach the write.
+vi.mock("@utils/tableSchema.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@utils/tableSchema.js")>()),
+	getTableColumns: vi.fn(async () => null)
+}));
+
 // Import after mocks are set up
 import { request } from "undici";
 import { updateTableRecordTool, handleUpdateTableRecord } from "./updateTableRecord.js";

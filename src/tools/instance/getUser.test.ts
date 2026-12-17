@@ -180,7 +180,7 @@ describe("get_user tool", () => {
 
 			const url = new URL(callUrl(0));
 			expect(url.pathname).toBe("/api/now/table/sys_user");
-			expect(url.searchParams.get("sysparm_query")).toBe("nameLIKEJohn");
+			expect(url.searchParams.get("sysparm_query")).toBe("nameLIKEJohn^ORDERBYsys_id");
 			expect(url.searchParams.get("sysparm_limit")).toBe("20");
 			expect(url.searchParams.get("sysparm_offset")).toBe("0");
 			expect(url.searchParams.get("sysparm_display_value")).toBe("true");
@@ -217,7 +217,7 @@ describe("get_user tool", () => {
 			expect(url.searchParams.get("sysparm_limit")).toBe("1");
 			expect(url.searchParams.get("sysparm_offset")).toBe("1");
 			expect(url.searchParams.get("sysparm_query")).toBe(
-				"nameLIKEJohn^ORDERBYDESCname"
+				"nameLIKEJohn^ORDERBYDESCname^ORDERBYsys_id"
 			);
 
 			const payload = await payloadOf(result);
@@ -233,7 +233,7 @@ describe("get_user tool", () => {
 
 			const url = new URL(callUrl(0));
 			expect(url.searchParams.get("sysparm_query")).toBe(
-				"nameLIKEJohn^email=john.doe@example.com"
+				"nameLIKEJohn^email=john.doe@example.com^ORDERBYsys_id"
 			);
 		});
 
@@ -244,7 +244,7 @@ describe("get_user tool", () => {
 
 			const url = new URL(callUrl(0));
 			expect(url.searchParams.get("sysparm_query")).toBe(
-				"nameLIKEJohnORNQadmin^email=ab@example.com"
+				"nameLIKEJohnORNQadmin^email=ab@example.com^ORDERBYsys_id"
 			);
 		});
 	});

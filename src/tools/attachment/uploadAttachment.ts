@@ -8,6 +8,7 @@ import { createToolResponse } from "@utils/toolHelpers.js";
 import { promises as fs } from "fs";
 import { extname } from "path";
 import { instanceUrlProperty } from "../instanceUrlSchema.js";
+import { attachmentTargetProblem, sizeMismatch } from "./attachmentTarget.js";
 import { defineTool } from "../../toolsets/types.js";
 
 /**
@@ -130,6 +131,9 @@ export async function handleUploadAttachment(args: {
 			);
 		}
 
+		const targetProblem = await attachmentTargetProblem(tableName, recordSysId, instanceUrl);
+		if (targetProblem) return createToolResponse(null, targetProblem);
+
 		// Upload the attachment
 		const result = await uploadAttachment(
 			tableName,
@@ -141,8 +145,10 @@ export async function handleUploadAttachment(args: {
 			instanceUrl
 		);
 
+		const warning = sizeMismatch(buffer.length, result);
 		return createToolResponse({
 			success: true,
+			...(warning ? { warning } : {}),
 			attachment: result
 		});
 	} catch (error) {

@@ -1,7 +1,13 @@
 /**
  * Wraps an HTTP request with automatic re-auth on 401.
  *
- * On 401, the wrapper picks ONE recovery path and then stops:
+ * Step 0, before either path: when the 401 says the session is still logged
+ * in (`X-Is-Logged-In: true`) and carries a different token in
+ * `X-UserToken-Response`, only the X-UserToken was stale. Adopt that token as
+ * a new generation and retry once, with no browser at all. If that retry is
+ * refused, recovery continues below with the adopted context.
+ *
+ * On 401, the wrapper otherwise picks ONE recovery path and then stops:
  *
  *   1. **Cache bust + silent re-capture.** The browser profile may hold a
  *      fresher session than the one in memory (the instance rolled the
@@ -38,6 +44,8 @@ import {
 	reauthenticateRejectedInstance,
 	refreshInstanceContext,
 	recordCredentialVerification,
+	adoptRotatedToken,
+	refreshSessionCookies,
 	CredentialStoreMissingError,
 	CredentialStoreResponseError,
 	InstanceContext
@@ -215,7 +223,10 @@ async function terminateRejectedRetry(
 		credentials: instanceUrl
 	});
 	await reportRejected(ctx, 401);
-	throw new CredentialRejectedError(instanceUrl, ctx.capturedByBrowser ? "fresh_capture" : "stale");
+	throw new CredentialRejectedError(
+		instanceUrl,
+		ctx.capturedByBrowser ? "fresh_capture" : "stale"
+	);
 }
 
 /** The single retry of the action, with evidence for the generation it used. */
@@ -231,6 +242,60 @@ async function retryWith(
 	}
 	await reportAccepted(ctx, response.statusCode);
 	return response;
+}
+
+function headerValue(response: Dispatcher.ResponseData, name: string): string | undefined {
+	const value = (response.headers as Record<string, string | string[] | undefined>)?.[name];
+	return Array.isArray(value) ? value[0] : value;
+}
+
+/** Keep the held session in step with cookies the instance re-issued. */
+function syncCookies(ctx: InstanceContext, response: Dispatcher.ResponseData): void {
+	try {
+		refreshSessionCookies(
+			ctx,
+			(response.headers as Record<string, string | string[] | undefined>)?.["set-cookie"]
+		);
+	} catch (error) {
+		logger.debug("Cookie refresh skipped", {
+			error: error instanceof Error ? error.message : String(error)
+		});
+	}
+}
+
+/**
+ * Step 0 of recovery: the session is alive and the instance handed back its
+ * current token. Adopt it and retry once, without any browser. Returns null
+ * when the 401 is not that case or the retry was refused too (the caller then
+ * runs the normal recovery with the context returned in `ctx`).
+ */
+async function tryRotatedToken(
+	ctx: InstanceContext,
+	fn: RequestFn,
+	response: Dispatcher.ResponseData
+): Promise<{
+	response: Dispatcher.ResponseData | null;
+	ctx: InstanceContext;
+	failed?: Dispatcher.ResponseData;
+}> {
+	const loggedIn = headerValue(response, "x-is-logged-in") === "true";
+	const rotated = headerValue(response, "x-usertoken-response");
+	if (!loggedIn || !rotated || rotated === ctx.authHeaders["X-UserToken"]) {
+		return { response: null, ctx };
+	}
+	const adopted = adoptRotatedToken(ctx, rotated);
+	if (!adopted) return { response: null, ctx };
+	await drainBody(response);
+	logger.info("Session still valid; retrying with the token the instance returned", {
+		credentials: ctx.credentialOrigin
+	});
+	const retried = await fn(adopted);
+	if (retried.statusCode !== 401) {
+		syncCookies(adopted, retried);
+		await reportAccepted(adopted, retried.statusCode);
+		return { response: retried, ctx: adopted };
+	}
+	return { response: null, ctx: adopted, failed: retried };
 }
 
 /** The bounded 401 recovery. */
@@ -289,8 +354,11 @@ export async function withAuthRetry(
 	}
 	const response = await fn(ctx);
 	if (response.statusCode !== 401) {
+		syncCookies(ctx, response);
 		await reportAccepted(ctx, response.statusCode);
 		return response;
 	}
-	return recoverUnauthorized(effectiveUrl, fn, ctx, response);
+	const rotation = await tryRotatedToken(ctx, fn, response);
+	if (rotation.response) return rotation.response;
+	return recoverUnauthorized(effectiveUrl, fn, rotation.ctx, rotation.failed ?? response);
 }

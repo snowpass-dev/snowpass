@@ -56,6 +56,13 @@ vi.mock("../../utils/tableResolver.js", () => ({
 	}
 }));
 
+// Schema lookups (value checks, write verification) are covered in their own
+// tests; here they report "unknown" so the canned responses reach the write.
+vi.mock("@utils/tableSchema.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@utils/tableSchema.js")>()),
+	getTableColumns: vi.fn(async () => null)
+}));
+
 // Import after mocks are set up
 import { request } from "undici";
 import { createTableRecordTool, handleCreateTableRecord } from "./createTableRecord.js";
@@ -119,7 +126,7 @@ describe("createTableRecord tool", () => {
 
 	describe("handleCreateTableRecord", () => {
 		it("should create a record successfully", async () => {
-			(request as Mock).mockResolvedValueOnce(createMockResponse(mockCreatedRecord));
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ result: mockCreatedRecord }));
 
 			await handleCreateTableRecord({
 				table: "incident",
@@ -132,7 +139,7 @@ describe("createTableRecord tool", () => {
 		});
 
 		it("should resolve table name before creating", async () => {
-			(request as Mock).mockResolvedValueOnce(createMockResponse(mockCreatedRecord));
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ result: mockCreatedRecord }));
 
 			await handleCreateTableRecord({
 				table: "incident",
@@ -143,7 +150,7 @@ describe("createTableRecord tool", () => {
 		});
 
 		it("should read mandatory fields for the resolved table", async () => {
-			(request as Mock).mockResolvedValueOnce(createMockResponse(mockCreatedRecord));
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ result: mockCreatedRecord }));
 
 			await handleCreateTableRecord({
 				table: "incident",
@@ -154,7 +161,7 @@ describe("createTableRecord tool", () => {
 		});
 
 		it("should skip validation when validateMandatoryFields is false", async () => {
-			(request as Mock).mockResolvedValueOnce(createMockResponse(mockCreatedRecord));
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ result: mockCreatedRecord }));
 
 			await handleCreateTableRecord({
 				table: "incident",
@@ -167,7 +174,7 @@ describe("createTableRecord tool", () => {
 		});
 
 		it("should resolve scope when provided", async () => {
-			(request as Mock).mockResolvedValueOnce(createMockResponse(mockCreatedRecord));
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ result: mockCreatedRecord }));
 
 			await handleCreateTableRecord({
 				table: "incident",
@@ -236,7 +243,7 @@ describe("createTableRecord tool", () => {
 				dictionary: [{ field: "sys_id", source: "dictionary", label: "Sys ID" }],
 				data_policy: []
 			});
-			(request as Mock).mockResolvedValueOnce(createMockResponse(mockCreatedRecord));
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ result: mockCreatedRecord }));
 
 			await handleCreateTableRecord({
 				table: "incident",
@@ -267,7 +274,7 @@ describe("createTableRecord tool", () => {
 		});
 
 		it("should use POST method", async () => {
-			(request as Mock).mockResolvedValueOnce(createMockResponse(mockCreatedRecord));
+			(request as Mock).mockResolvedValueOnce(createMockResponse({ result: mockCreatedRecord }));
 
 			await handleCreateTableRecord({
 				table: "incident",

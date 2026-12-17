@@ -101,19 +101,18 @@ describe("getTableRecordCount tool", () => {
 			await handleGetTableRecordCount({ table: "incident" });
 
 			const calledUrl = (request as Mock).mock.calls[0][0];
-			expect(calledUrl).toContain("sysparm_count=true");
+			expect(calledUrl).not.toContain("sysparm_count");
 			expect(calledUrl).toContain("sysparm_limit=1");
 		});
 
-		it("should return 0 when count header is missing", async () => {
+		it("should fail instead of reporting 0 when the count header is missing", async () => {
 			(request as Mock).mockResolvedValueOnce(
 				createMockResponse({ result: [] }, 200, {})
 			);
 
-			const result = await handleGetTableRecordCount({ table: "empty_table" });
-			const parsed = JSON.parse(result.content[0].text);
-
-			expect(parsed.count).toBe(0);
+			await expect(handleGetTableRecordCount({ table: "empty_table" })).rejects.toThrow(
+				"count_unavailable"
+			);
 		});
 
 		it("should pass an encoded query through as sysparm_query", async () => {
