@@ -1,6 +1,8 @@
 # Changelog
 
-## [0.1.0] — Unreleased
+## [Unreleased]
+
+## [0.1.0] - 2026-12-17
 
 First public cut of Snowpass, a fork of [servicenow-mcp](https://github.com/yadav-prakhar/servicenow-mcp)
 v1.0.0 by Prakhar Yadav (tool core, write-safety guard, credential-recovery design —
@@ -87,4 +89,5 @@ defaults on top of that foundation.
   systems, the browser-extension credential-store integration, internal
   telemetry endpoints, and internal release/process docs.
 
-[0.1.0]: https://example.com/releases/0.1.0
+[Unreleased]: https://github.com/snowpass-dev/snowpass/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/snowpass-dev/snowpass/releases/tag/0.1.0

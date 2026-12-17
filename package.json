@@ -1,7 +1,7 @@
 {
 	"name": "snowpass-mcp",
 	"version": "0.1.0",
-	"description": "Snowpass \u2014 zero-setup MCP server for ServiceNow. Browser-SSO auth by default; no service account, no OAuth app, no token. A fork of yadav-prakhar/servicenow-mcp.",
+	"description": "Snowpass — zero-setup MCP server for ServiceNow. Browser-SSO auth by default; no service account, no OAuth app, no token. A fork of yadav-prakhar/servicenow-mcp.",
 	"main": "dist/index.js",
 	"types": "dist/index.d.ts",
 	"type": "module",
@@ -35,6 +35,7 @@
 		"README.md",
 		"LICENSE",
 		"NOTICE",
+		"CHANGELOG.md",
 		".env.example"
 	],
 	"keywords": [
@@ -92,5 +93,9 @@
 		"playwright-core": "^1.66.0",
 		"undici": "7.12.0",
 		"zod": "4.6.5"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org",
+		"access": "public"
 	}
 }
