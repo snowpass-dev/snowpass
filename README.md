@@ -226,7 +226,7 @@ Everything is optional. See [.env.example](.env.example) for the full annotated 
 | `SNOWPASS_BROWSER_PATH` / `SNOWPASS_BROWSER_CHANNEL` | auto | Which browser opens the login window |
 | `SNOWPASS_MCP_TRANSPORT` | `stdio` | `stdio` or `http` (Streamable HTTP) |
 | `SNOWPASS_WRITE_ENABLED` | `true` | Write guard master switch |
-| `SNOWPASS_FEEDBACK_REPO` | upstream repo | Where the `complain` tool files issues (owner/repo) |
+| `SNOWPASS_FEEDBACK_REPO` | `snowpass-dev/snowpass` | Where the `complain` tool files issues (owner/repo) |
 | `SNOWPASS_TELEMETRY_ENABLED` | `false` | Telemetry is off unless you point it at your own endpoint |
 
 ## Troubleshooting
