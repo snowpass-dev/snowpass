@@ -5,8 +5,12 @@ import { Tool } from "@modelcontextprotocol/server";
 import {
 	createTableRecord,
 	getMandatoryFields,
+	getTableRecords,
+	updateTableRecord,
 	type MandatoryField
 } from "../../services/index.js";
+import { verifyWrite } from "@utils/writeVerify.js";
+import { getTableColumns } from "@utils/tableSchema.js";
 import { logger } from "@utils/index.js";
 import { createToolResponse } from "@utils/toolHelpers.js";
 import { resolveScopeToSysId } from "@utils/scopeResolver.js";
@@ -19,7 +23,10 @@ import { defineTool } from "../../toolsets/types.js";
  */
 export const createTableRecordTool: Tool = {
 	name: "create_table_record",
-	description: "Create a new record in a ServiceNow table with validation for mandatory fields",
+	description:
+		"Create a new record in a ServiceNow table with validation for mandatory fields. " +
+		"To make a create safe to retry, pass `match_on` (the fields that identify the record, e.g. ['name']) and `if_exists`: Snowpass looks for a matching record first and errors, reuses it, or updates it instead of creating a duplicate. " +
+		"After the write, Snowpass compares what was stored with what you sent; check `verified` in the response (ServiceNow drops unknown fields without an error).",
 	inputSchema: {
 		type: "object",
 		properties: {
@@ -37,6 +44,19 @@ export const createTableRecordTool: Tool = {
 			dry_run: {
 				type: "boolean",
 				description: "Preview the record that would be created without writing anything."
+			},
+			match_on: {
+				type: "array",
+				items: { type: "string" },
+				description:
+					"Fields (present in `data`) that identify an existing record. When set, Snowpass checks for a record with the same values before creating."
+			},
+			if_exists: {
+				type: "string",
+				enum: ["error", "skip", "update"],
+				default: "error",
+				description:
+					"What to do when `match_on` finds a record: 'error' (default) stops, 'skip' returns the existing record unchanged, 'update' applies `data` to it."
 			},
 			instanceUrl: instanceUrlProperty
 		},
@@ -85,6 +105,55 @@ function validateData(
 }
 
 /**
+ * Look up records whose `match_on` fields equal the values in `data`.
+ *
+ * Every match field is checked against the schema first: ServiceNow drops a
+ * condition on an unknown field, so an unchecked typo would "match" every
+ * record in the table.
+ */
+async function findExisting(
+	table: string,
+	data: Record<string, any>,
+	matchOn: string[],
+	instanceUrl?: string
+): Promise<{ query: string; matches: any[] } | { error: string }> {
+	const missing = matchOn.filter((field) => !(field in data));
+	if (missing.length) {
+		return { error: `match_on field(s) ${missing.join(", ")} are not in data.` };
+	}
+	const nonScalar = matchOn.filter(
+		(field) => data[field] !== null && typeof data[field] === "object"
+	);
+	if (nonScalar.length) {
+		return { error: `match_on field(s) ${nonScalar.join(", ")} must have plain values.` };
+	}
+	const columns = await getTableColumns(table, instanceUrl);
+	if (!columns) {
+		return {
+			error: `Could not read the columns of ${table}, so match_on cannot be checked safely. Nothing was created.`
+		};
+	}
+	const unknown = matchOn.filter((field) => !columns.has(field));
+	if (unknown.length) {
+		return { error: `match_on field(s) ${unknown.join(", ")} are not fields on ${table}.` };
+	}
+	const query = matchOn
+		.map((field) => `${field}=${String(data[field] ?? "").replace(/\^/g, "^^")}`)
+		.join("^");
+	const matches = await getTableRecords(
+		table,
+		{
+			sysparm_query: query,
+			sysparm_fields: ["sys_id", ...matchOn].join(","),
+			sysparm_limit: "5"
+		},
+		false,
+		instanceUrl
+	);
+	return { query, matches: Array.isArray(matches) ? matches : [] };
+}
+
+/**
  * Handle the create_table_record tool
  */
 export async function handleCreateTableRecord(args: {
@@ -93,9 +162,20 @@ export async function handleCreateTableRecord(args: {
 	scope?: string;
 	validateMandatoryFields?: boolean;
 	dry_run?: boolean;
+	match_on?: string[];
+	if_exists?: "error" | "skip" | "update";
 	instanceUrl?: string;
 }) {
-	const { table, data, scope, validateMandatoryFields = true, dry_run, instanceUrl } = args;
+	const {
+		table,
+		data,
+		scope,
+		validateMandatoryFields = true,
+		dry_run,
+		match_on,
+		if_exists = "error",
+		instanceUrl
+	} = args;
 	logger.info("Creating table record", { table, validateMandatoryFields });
 
 	try {
@@ -131,6 +211,70 @@ export async function handleCreateTableRecord(args: {
 			});
 		}
 
+		if (match_on && match_on.length > 0) {
+			const existing = await findExisting(resolvedTable!, data, match_on, instanceUrl);
+			if ("error" in existing) return createToolResponse(null, existing.error);
+			if (existing.matches.length > 0) {
+				const ids = existing.matches.map((m) => m.sys_id);
+				if (if_exists === "error") {
+					return createToolResponse(
+						null,
+						`A record already matches ${existing.query} on ${resolvedTable} (sys_id ${ids.join(", ")}). Nothing was created. Pass if_exists="skip" to reuse it or if_exists="update" to update it.`
+					);
+				}
+				if (if_exists === "skip") {
+					return createToolResponse({
+						success: true,
+						action: "skipped",
+						reason: `A record already matches ${existing.query}; nothing was written.`,
+						record: existing.matches[0],
+						resolvedTable
+					});
+				}
+				if (ids.length > 1) {
+					return createToolResponse(
+						null,
+						`${ids.length} records match ${existing.query} on ${resolvedTable} (sys_id ${ids.join(", ")}); refusing to pick one to update. Narrow match_on.`
+					);
+				}
+				if (dry_run) {
+					return createToolResponse({
+						action: "dry_run",
+						would: "update",
+						table: resolvedTable,
+						sys_id: ids[0],
+						payload: data,
+						note: "A matching record exists, so this would update it. Nothing was written."
+					});
+				}
+				const updated = await updateTableRecord(
+					resolvedTable!,
+					ids[0],
+					data,
+					false,
+					instanceUrl
+				);
+				const verification = await verifyWrite({
+					table: resolvedTable!,
+					sysId: ids[0],
+					sent: data,
+					saved: updated,
+					instanceUrl
+				});
+				return createToolResponse({
+					success: true,
+					action: "updated",
+					verified: verification.verified,
+					...(verification.warning ? { warning: verification.warning } : {}),
+					...(!verification.verified || verification.journal.length
+						? { verification: { ...verification, warning: undefined } }
+						: {}),
+					record: updated,
+					resolvedTable
+				});
+			}
+		}
+
 		if (dry_run) {
 			return createToolResponse({
 				action: "dry_run",
@@ -147,9 +291,22 @@ export async function handleCreateTableRecord(args: {
 
 		// Make the POST request to create the record
 		const result = await createTableRecord(resolvedTable!, data, params, false, instanceUrl);
+		const verification = await verifyWrite({
+			table: resolvedTable!,
+			sysId: result?.sys_id ?? "",
+			sent: data,
+			saved: result,
+			instanceUrl
+		});
 
 		return createToolResponse({
 			success: true,
+			...(match_on && match_on.length > 0 ? { action: "created" } : {}),
+			verified: verification.verified,
+			...(verification.warning ? { warning: verification.warning } : {}),
+			...(!verification.verified || verification.journal.length
+				? { verification: { ...verification, warning: undefined } }
+				: {}),
 			record: result,
 			resolvedTable,
 			originalTable: table !== resolvedTable ? table : undefined,

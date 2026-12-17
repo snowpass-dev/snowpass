@@ -5,11 +5,23 @@ import { describe, it, expect } from "vitest";
 import { serviceNowResources, getAllMcpResources, getMcpResource } from "./index.js";
 
 describe("resources index", () => {
-	it("should expose the ARB and story prompt resources in order", () => {
+	it("should expose the prompt resources followed by the guides", () => {
 		expect(serviceNowResources.map((r) => r.uri)).toEqual([
 			"prompt://snowpass/arb/doc_generator",
-			"prompt://snowpass/story/story_generator"
+			"prompt://snowpass/story/story_generator",
+			"guide://snowpass/permission-errors",
+			"guide://snowpass/server-scripts",
+			"guide://snowpass/service-portal",
+			"guide://snowpass/building-on-servicenow"
 		]);
+	});
+
+	it("guides are markdown and keep their code samples intact", async () => {
+		const guide = getMcpResource("guide://snowpass/server-scripts");
+		expect(guide?.mimeType).toBe("text/markdown");
+		const text = await guide!.getContent();
+		expect(text).toContain("```javascript");
+		expect(text).toContain("isValidField");
 	});
 
 	it("getAllMcpResources should return the full resource list", () => {

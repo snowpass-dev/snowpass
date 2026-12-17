@@ -31,6 +31,11 @@ vi.mock("../services/table/tableGet.js", async (importOriginal) => ({
 	getTableRecords,
 	getTableRecord
 }));
+// Schema lookups used by the query and write checks: no columns means the
+// checks are skipped, and nothing reaches the network.
+vi.mock("../services/table/tableMetadata.js", () => ({
+	getTableMetadata: vi.fn(async () => ({ result: { columns: {} } }))
+}));
 vi.mock("../services/table/tablePost.js", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../services/table/tablePost.js")>()),
 	createTableRecord,
@@ -147,7 +152,7 @@ describe("tools over the MCP interface", () => {
 		expect(getTableRecords).toHaveBeenCalledWith(
 			"incident",
 			expect.objectContaining({ sysparm_limit: "1" }),
-			false,
+			true,
 			undefined
 		);
 		expect(text(result)).toContain("INC0001");
@@ -272,7 +277,7 @@ describe("tools over the MCP interface", () => {
 				sysparm_query: "active=true^ORDERBYDESCsys_updated_on",
 				sysparm_fields: "number,state"
 			},
-			false,
+			true,
 			"https://named-instance.service-now.com"
 		);
 		expect(JSON.parse(text(result))).toEqual({
@@ -294,7 +299,7 @@ describe("tools over the MCP interface", () => {
 		expect(getTableRecords).toHaveBeenCalledExactlyOnceWith(
 			"incident",
 			{ sysparm_limit: "100", sysparm_offset: "0" },
-			false,
+			true,
 			undefined
 		);
 		expect(JSON.parse(text(result))).toEqual({
@@ -322,7 +327,7 @@ describe("tools over the MCP interface", () => {
 		expect(getTableRecords).toHaveBeenCalledExactlyOnceWith(
 			"incident",
 			{ sysparm_limit: "20", sysparm_offset: "0" },
-			false,
+			true,
 			undefined
 		);
 		expect(JSON.parse(text(result))).toEqual({

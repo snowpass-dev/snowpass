@@ -116,9 +116,10 @@ describe("server lifecycle", () => {
 					clients.push(client);
 					await client.connect(new StreamableHTTPClientTransport(endpoint));
 					expect((await client.listTools()).tools).toHaveLength(59);
-					// ARB, story, and session_timeout_one_day; resources stay at two.
+					// ARB, story, and session_timeout_one_day; resources are the two prompt
+					// mirrors plus four guides.
 					expect((await client.listPrompts()).prompts).toHaveLength(3);
-					expect((await client.listResources()).resources).toHaveLength(2);
+					expect((await client.listResources()).resources).toHaveLength(6);
 				}
 				const healthUrl = new URL("/healthz", endpoint);
 				expect(await (await fetch(healthUrl)).json()).toEqual({

@@ -6,6 +6,7 @@ import { updateTableRecord, getTableRecords, getTableRecord } from "../../servic
 import { logger } from "@utils/index.js";
 import { createToolResponse } from "@utils/toolHelpers.js";
 import { diffFields } from "@utils/preview.js";
+import { verifyWrite } from "@utils/writeVerify.js";
 import { instanceUrlProperty } from "../instanceUrlSchema.js";
 import { defineTool } from "../../toolsets/types.js";
 
@@ -26,7 +27,9 @@ interface FieldMetadata {
  */
 export const updateTableRecordTool: Tool = {
 	name: "update_table_record",
-	description: "Update an existing record in a ServiceNow table",
+	description:
+		"Update an existing record in a ServiceNow table. After the write, Snowpass compares what was stored with what you sent, because ServiceNow returns success even when it drops unknown fields or ignores read-only ones. " +
+		"Check `verified` in the response: when false, `verification` lists ignored fields, values that were not stored as sent, and journal entries (work_notes, comments) that could not be found.",
 	inputSchema: {
 		type: "object",
 		properties: {
@@ -179,9 +182,21 @@ export async function handleUpdateTableRecord(args: {
 
 		// Make the PATCH request to update the record
 		const result = await updateTableRecord(table, sys_id, data, false, instanceUrl);
+		const verification = await verifyWrite({
+			table,
+			sysId: sys_id,
+			sent: data,
+			saved: result,
+			instanceUrl
+		});
 
 		return createToolResponse({
 			success: true,
+			verified: verification.verified,
+			...(verification.warning ? { warning: verification.warning } : {}),
+			...(!verification.verified || verification.journal.length
+				? { verification: { ...verification, warning: undefined } }
+				: {}),
 			record: result
 		});
 	} catch (error) {

@@ -19,7 +19,10 @@ export const executeBackgroundScriptTool: Tool = {
 	description:
 		"Execute a server-side JavaScript script on the ServiceNow instance via the Background Scripts module (sys.scripts.do). " +
 		"Use gs.print() to produce output. Supports GlideRecord queries, GlideSystem calls, and any server-side API. " +
-		"The script runs with the permissions of the authenticated user, or as another user when asUser is provided.",
+		"The script runs with the permissions of the authenticated user, or as another user when asUser is provided. " +
+		"GlideRecord fails silently: insert()/update()/deleteRecord() return null/false instead of throwing when a write is refused, and a misspelled field in addQuery() makes the query return every row. " +
+		"So gs.print() the return value of every write, confirm through a fresh GlideRecord, check field names with gr.isValidField(), and end with a printed summary (e.g. updated=3 refused=0). " +
+		"Read the resource guide://snowpass/server-scripts before writing anything non-trivial.",
 	inputSchema: {
 		type: "object",
 		properties: {

@@ -424,7 +424,8 @@ describe("public stdio contracts", () => {
 			for (const arg of prompt.arguments ?? []) expect(arg.description).toBeTruthy();
 		}
 		const { resources } = await client.listResources();
-		expect(resources).toEqual(
+		// The two prompt mirrors come first, then the guides (markdown).
+		expect(resources.slice(0, baselinePrompts.length)).toEqual(
 			baselinePrompts.map(({ uri, resourceName, description }) => ({
 				uri,
 				name: resourceName,
@@ -432,6 +433,12 @@ describe("public stdio contracts", () => {
 				mimeType: "text/plain"
 			}))
 		);
+		expect(resources.slice(baselinePrompts.length).map(({ uri, mimeType }) => [uri, mimeType])).toEqual([
+			["guide://snowpass/permission-errors", "text/markdown"],
+			["guide://snowpass/server-scripts", "text/markdown"],
+			["guide://snowpass/service-portal", "text/markdown"],
+			["guide://snowpass/building-on-servicenow", "text/markdown"]
+		]);
 	});
 
 	it.each(baselinePrompts)(

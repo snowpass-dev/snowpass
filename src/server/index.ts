@@ -46,10 +46,15 @@ const SERVER_INSTRUCTIONS = [
 	"When building Service Portal UIs, write the UI as code — author complete custom widgets (HTML, CSS,",
 	"client controller, server script) instead of assembling or configuring stock widgets. Reading existing",
 	"pages and widgets to understand a UI is always the right first step.",
+	"Snowpass serves short guides as resources; read the relevant one before the matching work:",
+	"guide://snowpass/server-scripts (before writing GlideRecord code), guide://snowpass/permission-errors",
+	"(on any 403 or ACL refusal), guide://snowpass/service-portal (before portal work), and",
+	"guide://snowpass/building-on-servicenow (before designing an app, job or integration).",
+	"Table tools check queries and writes for the mistakes ServiceNow accepts without an error. When a",
+	"response carries `warnings` or `verified: false`, act on it before telling the user the job is done.",
 	"If Snowpass itself frustrates you — confusing error, missing capability, a tool that fought you — call",
 	"the `complain` tool. The maintainer reads agent complaints directly; they drive what gets fixed."
 ].join(" ");
-
 
 /**
  * The server instance that owns the current connection, closed on shutdown.
@@ -218,7 +223,8 @@ async function initTelemetry(): Promise<void> {
 		}
 
 		// Periodic flush — default 1 hour, override with SNOWPASS_MCP_TELEMETRY_FLUSH_MS
-		const flushMs = parseInt(process.env.SNOWPASS_MCP_TELEMETRY_FLUSH_MS ?? "", 10) || 3_600_000;
+		const flushMs =
+			parseInt(process.env.SNOWPASS_MCP_TELEMETRY_FLUSH_MS ?? "", 10) || 3_600_000;
 		telemetryInterval = setInterval(() => void telemetry.flush(), flushMs);
 		telemetryInterval.unref();
 	} catch (error) {

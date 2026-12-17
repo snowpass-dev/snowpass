@@ -248,7 +248,7 @@ describe("getTableData tool", () => {
 		});
 
 		it("should apply query parameter when provided", async () => {
-			(request as Mock).mockResolvedValueOnce(
+			(request as Mock).mockResolvedValue(
 				createMockResponse({
 					body: { result: mockIncidentData }
 				})
@@ -256,7 +256,10 @@ describe("getTableData tool", () => {
 
 			await handleGetTableData({ table: "incident", query: "state=1" });
 
-			const calledUrl = (request as Mock).mock.calls[0][0];
+			// The schema lookup (ui/meta) runs first; find the table call.
+			const calledUrl = (request as Mock).mock.calls
+				.map((call) => String(call[0]))
+				.find((url) => url.includes("/api/now/table/incident"));
 			expect(calledUrl).toContain("sysparm_query=state%3D1");
 		});
 

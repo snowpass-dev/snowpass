@@ -43,7 +43,8 @@ export const complainTool: Tool = {
 		properties: {
 			summary: {
 				type: "string",
-				description: "One-line complaint, like an issue title (e.g. 'credential_rejected message doesn't say which instance')."
+				description:
+					"One-line complaint, like an issue title (e.g. 'credential_rejected message doesn't say which instance')."
 			},
 			details: {
 				type: "string",
@@ -58,11 +59,13 @@ export const complainTool: Tool = {
 			},
 			toolName: {
 				type: "string",
-				description: "Optional. The Snowpass tool that caused the complaint (e.g. 'get_table_data')."
+				description:
+					"Optional. The Snowpass tool that caused the complaint (e.g. 'get_table_data')."
 			},
 			errorCode: {
 				type: "string",
-				description: "Optional. The error code you hit, if any (e.g. 'browser_login_timeout')."
+				description:
+					"Optional. The error code you hit, if any (e.g. 'browser_login_timeout')."
 			}
 		},
 		required: ["summary", "details", "category"]

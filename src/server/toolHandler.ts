@@ -8,6 +8,7 @@ import { enforceToolGuard } from "../utils/guardrails.js";
 import { appendAudit, hashPayload } from "../utils/audit.js";
 import { MCPTelemetryService } from "../services/telemetry/index.js";
 import { contextKeyFor } from "./telemetryContext.js";
+import { withPermissionHint } from "../utils/permissionHint.js";
 
 // =============== Set up the tool request handlers for MCP server ===============
 

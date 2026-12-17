@@ -108,6 +108,21 @@ default path and needs nothing from them except completing the SSO they already 
   behaved badly, or a capability you needed was missing, call `complain` — it files
   feedback with the maintainer via the user's gh CLI or browser (never a direct
   connection to anything else). Agent complaints drive what gets fixed.
+- **Act on `warnings` and `verified: false`.** ServiceNow accepts many mistakes without
+  an error: a misspelled field in a query makes it return every row, and a write to an
+  unknown or read-only field is dropped. Snowpass checks for these. `get_table_data`
+  refuses a query with an unknown field or a known-bad pattern and tells you the fix,
+  and warns when a filter matched every row or when ACLs hid rows. The write tools
+  compare what was stored with what you sent. Don't report a task as done while a
+  response says otherwise, and never feed rows from a warned query into updates or
+  deletes.
+- **Make creates safe to retry.** Pass `match_on` (e.g. `["name"]`) and `if_exists`
+  (`error`, `skip` or `update`) to `create_table_record` so a retry doesn't make a
+  duplicate.
+- **Read the guides.** Snowpass serves short guides as MCP resources:
+  `guide://snowpass/server-scripts` (before writing GlideRecord code),
+  `guide://snowpass/permission-errors` (on any 403), `guide://snowpass/service-portal`,
+  and `guide://snowpass/building-on-servicenow`.
 - **Only switch to basic/OAuth when the user asks for it** (e.g. CI, a headless box, an
   integration account). See "Credentialed auth" below.
 
@@ -123,6 +138,7 @@ default path and needs nothing from them except completing the SSO they already 
 | Server-side code | `create_script_include` (script_include), `execute_background_script` (scripting) |
 | Service Portal | `get_sp_pages`, `create_sp_widget`, `add_widget_to_page`, … (service_portal) |
 | Connections | `list_instances`, `reauthenticate_instance`, `get_instance_info`, `get_me`, `get_user`, `search_instance_apps`, `compare_instance_data` (instance) |
+| Guides (resources) | `guide://snowpass/server-scripts`, `permission-errors`, `service-portal`, `building-on-servicenow` |
 | Feedback about Snowpass itself | `complain` — files a GitHub issue via the user's gh CLI or browser (instance) |
 | Update sets | `get_current_update_set`, `switch_update_set`, `preview_update_set`, … (update_set) |
 | Debugging | `get_system_logs`, transaction metrics, ECC queue, email log, scheduled jobs (debugging) |

@@ -6,11 +6,13 @@
 
 import { arbDocPromptResource } from "./arb/prompts.js"; // Will be compiled to .js at runtime
 import { storyGenPromptResource } from "./story/prompts.js"; // Will be compiled to .js at runtime
+import { guideResources } from "./guides/index.js";
 
 // Export the array of all available MCP-compatible resources
 export const serviceNowResources = [
 	arbDocPromptResource,
-	storyGenPromptResource
+	storyGenPromptResource,
+	...guideResources
 	// Add additional MCP resources here as they are created
 ];
 
