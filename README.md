@@ -6,7 +6,7 @@
 
 **Zero-setup MCP server for ServiceNow.**
 
-Created by [Prakhar Yadav](https://github.com/yadav-prakhar) and [Bryan Marin](https://github.com/bry1026).
+A fork of [servicenow-mcp](https://github.com/yadav-prakhar/servicenow-mcp) by [Prakhar Yadav](https://github.com/yadav-prakhar), maintained by [Bryan Marin](https://github.com/bry1026).
 
 Every ServiceNow MCP setup guide starts with the same demand: get a service account,
 register an OAuth app, or paste a token. Snowpass doesn't. If you work on ServiceNow
@@ -252,13 +252,15 @@ npm run inspect # MCP Inspector against the working tree
 
 ## Credits
 
-Snowpass is the work of two people. **Prakhar Yadav** created the ServiceNow MCP Server
-it grew from — the table/schema/attachment/Service Portal/update-set tool core, the
-write-safety guard with its audit trail, and the bounded credential-recovery design
-(generation IDs, rejection tombstones, never-loop-login-windows) are his engineering.
-**Bryan Marin** built the native browser-SSO engine, the local credential store, the
-zero-config defaults, and the agent-first packaging, and maintains the public release.
-See [NOTICE](NOTICE).
+Snowpass is a fork of [servicenow-mcp](https://github.com/yadav-prakhar/servicenow-mcp), the ServiceNow MCP Server engineered by
+**Prakhar Yadav** — the table/schema/attachment/Service Portal/update-set tool core,
+the write-safety guard with its audit trail, and the bounded credential-recovery
+design (generation IDs, rejection tombstones, never-loop-login-windows) are his work,
+and the first commit in this repository is his. The fork is maintained by
+**Bryan Marin**, who replaced the extension/companion auth with the native browser-SSO
+engine and local credential store, added the query/write safety checks and guides, and
+maintains the public release. See [NOTICE](NOTICE). If you prefer the upstream
+extension-based approach, use [the original](https://github.com/yadav-prakhar/servicenow-mcp).
 
 ## About
 

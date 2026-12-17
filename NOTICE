@@ -1,15 +1,19 @@
 Snowpass
-Copyright 2025 Prakhar Yadav and Bryan Marin
+Copyright 2025 Prakhar Yadav <codewithp.dev@gmail.com>
+Copyright 2026 Bryan Marin
 
-Snowpass was created by Prakhar Yadav and Bryan Marin. It is built on the
-ServiceNow MCP Server originally engineered by Prakhar Yadav. The tool and
-service core (table, attachment, application,
-script include, Service Portal, update set, scripting, and debugging tools),
-the write-safety guard and audit-trail design, and the bounded
-credential-recovery semantics (generation IDs, rejection tombstones) originate
-from his work. Snowpass adds the native browser-SSO authentication engine,
-the local credential store, the zero-configuration defaults, and the
-agent-first packaging.
+Snowpass is a fork of the ServiceNow MCP Server (servicenow-mcp) engineered by
+Prakhar Yadav (https://github.com/yadav-prakhar/servicenow-mcp); its v1.0.0
+release is the root commit of this repository. The tool and service core
+(table, attachment, application, script include, Service Portal, update set,
+scripting, and debugging tools), the write-safety guard and audit-trail
+design, and the bounded credential-recovery semantics (generation IDs,
+rejection tombstones) originate from his work.
+
+The fork, maintained by Bryan Marin, replaces the browser-extension/companion
+authentication with a native browser-SSO engine and local credential store,
+adds zero-configuration defaults, query and write verification safeguards,
+operator guides, and agent-first packaging.
 
 This NOTICE file is provided for attribution purposes as described in
 Section 4(d) of the Apache License, Version 2.0.

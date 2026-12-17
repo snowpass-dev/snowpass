@@ -1,7 +1,7 @@
 {
 	"name": "snowpass-mcp",
 	"version": "0.1.0",
-	"description": "Snowpass \u2014 zero-setup MCP server for ServiceNow. Browser-SSO auth by default; no service account, no OAuth app, no token.",
+	"description": "Snowpass \u2014 zero-setup MCP server for ServiceNow. Browser-SSO auth by default; no service account, no OAuth app, no token. A fork of yadav-prakhar/servicenow-mcp.",
 	"main": "dist/index.js",
 	"types": "dist/index.d.ts",
 	"type": "module",
@@ -50,10 +50,9 @@
 		"vscode",
 		"ai-agent"
 	],
-	"author": "Prakhar Yadav and Bryan Marin",
+	"author": "Bryan Marin (https://github.com/bry1026)",
 	"contributors": [
-		"Prakhar Yadav (https://github.com/yadav-prakhar)",
-		"Bryan Marin (https://github.com/bry1026)"
+		"Prakhar Yadav (https://github.com/yadav-prakhar) — author of the upstream servicenow-mcp"
 	],
 	"license": "Apache-2.0",
 	"repository": {

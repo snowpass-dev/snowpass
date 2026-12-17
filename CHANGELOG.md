@@ -2,10 +2,11 @@
 
 ## [0.1.0] — Unreleased
 
-First public cut of Snowpass, building on the ServiceNow MCP Server originally created
-by Prakhar Yadav (tool core, write-safety guard, credential-recovery design — see
-[NOTICE](NOTICE)). This release adds native browser-SSO authentication, the local
-credential store, and zero-configuration defaults on top of that foundation.
+First public cut of Snowpass, a fork of [servicenow-mcp](https://github.com/yadav-prakhar/servicenow-mcp)
+v1.0.0 by Prakhar Yadav (tool core, write-safety guard, credential-recovery design —
+see [NOTICE](NOTICE); his release is this repository's root commit). The fork adds
+native browser-SSO authentication, the local credential store, and zero-configuration
+defaults on top of that foundation.
 
 ### Added
 
