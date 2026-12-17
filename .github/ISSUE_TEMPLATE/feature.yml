@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a new tool, toolset or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task or workflow, and what makes it hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: The tool, parameter or behaviour you would like. Include the ServiceNow tables or APIs involved if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: writes
+    attributes:
+      label: Does it change data on the instance?
+      options:
+        - "No, read-only"
+        - "Yes, it creates, updates or deletes records"
+        - "Yes, it runs scripts"
+    validations:
+      required: true

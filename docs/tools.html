@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Tools reference | ServiceNow MCP</title>
+	<meta name="description" content="Reference for all 59 ServiceNow MCP tools in 10 toolsets, with parameters, plus the bundled prompts and resources.">
+	<link rel="canonical" href="https://yadav-prakhar.github.io/servicenow-mcp/tools.html">
+	<meta name="theme-color" content="#f7f6fc" media="(prefers-color-scheme: light)">
+	<meta name="theme-color" content="#14122a" media="(prefers-color-scheme: dark)">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="ServiceNow MCP">
+	<meta property="og:title" content="Tools reference | ServiceNow MCP">
+	<meta property="og:description" content="Reference for all 59 ServiceNow MCP tools in 10 toolsets, with parameters, plus the bundled prompts and resources.">
+	<meta property="og:url" content="https://yadav-prakhar.github.io/servicenow-mcp/tools.html">
+	<meta property="og:image" content="https://yadav-prakhar.github.io/servicenow-mcp/assets/img/social-preview.jpg">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="ServiceNow MCP">
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:image" content="https://yadav-prakhar.github.io/servicenow-mcp/assets/img/social-preview.jpg">
+	<link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
+	<link rel="icon" href="assets/img/favicon-64.png" type="image/png" sizes="64x64">
+	<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+	<link rel="preload" href="assets/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="stylesheet" href="assets/css/site.css">
+	<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+	<script src="assets/js/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap">
+		<a class="brand" href="./"><img src="assets/img/logo.svg" alt="" width="28" height="25">ServiceNow MCP</a>
+		<nav class="site-nav" id="site-nav" aria-label="Main"><ul><li><a href="install.html">Install</a></li><li><a href="configuration.html">Configure</a></li><li><a href="tools.html" aria-current="page">Tools</a></li><li><a href="extension.html">Extension</a></li><li><a href="security.html">Security</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
+		<div class="header-tools">
+			<a class="icon-btn" href="https://github.com/yadav-prakhar/servicenow-mcp" aria-label="ServiceNow MCP on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
+			<button type="button" class="icon-btn theme-toggle" aria-label="Switch theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg></button>
+			<button type="button" class="icon-btn nav-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+		</div>
+	</div>
+</header>
+<div class="wrap docs">
+	<aside class="docs-side" aria-label="Documentation">
+		<h2>Documentation</h2>
+		<ul><li><a href="install.html">Installation</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="tools.html" aria-current="page">Tools reference</a></li><li><a href="extension.html">Companion and extension</a></li><li><a href="security.html">Security</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul>
+		<div class="toc-block"><h2>On this page</h2><ul class="toc"><li><a href="#conventions">Conventions</a></li><li><a href="#ts-table">Tables and records</a></li><li><a href="#ts-security">Security</a></li><li><a href="#ts-attachment">Attachments</a></li><li><a href="#ts-application">Applications</a></li><li><a href="#ts-script_include">Script includes</a></li><li><a href="#ts-instance">Instances</a></li><li><a href="#ts-service_portal">Service Portal</a></li><li><a href="#ts-scripting">Background scripts</a></li><li><a href="#ts-debugging">Debugging</a></li><li><a href="#ts-update_set">Update sets</a></li><li><a href="#prompts">Prompts and resources</a></li></ul></div>
+	</aside>
+	<main id="main" class="prose">
+<!-- description: Reference for all 59 ServiceNow MCP tools in 10 toolsets, with parameters, plus the bundled prompts and resources. -->
+<h1>Tools reference</h1>
+<p class="intro">59 tools in 10 toolsets: 33 that only read and 26 that change data.</p>
+
+<h2 id="conventions">Conventions</h2>
+<ul>
+	<li><strong>instanceUrl.</strong> Every tool that talks to an instance accepts an <code>instanceUrl</code>, such as <code>https://acme-dev.service-now.com</code>. It is optional for most tools: without it, the call goes to the default instance in <code>SNC_BASE_URL</code>. It is required for <code>get_instance_info</code>, <code>reauthenticate_instance</code> and <code>search_instance_apps</code>. <code>compare_instance_data</code> takes two (<code>instanceUrlA</code> and <code>instanceUrlB</code>), <code>validate_query</code> runs locally, and <code>pair_browser_extension</code> only talks to the companion.</li>
+	<li><strong>Writes.</strong> Tools marked <span class="tag w">writes</span> change data. They are hidden when <code>SNC_WRITE_ENABLED=false</code> and recorded in the audit log, and the record and schema writers also pass the table, field and scope guardrails (<a href="security.html#guardrail-reach">which tools</a>). Tools marked <span class="tag w">scripting</span> are also hidden when <code>SNC_SCRIPTING_ENABLED=false</code>.</li>
+	<li><strong>Pagination.</strong> Most list tools take <code>limit</code>, <code>offset</code>, <code>order_by</code> and <code>order_dir</code>, and say in their response whether there is another page. <code>list_update_sets</code> takes only <code>limit</code>, and <code>compare_instance_data</code> takes <code>limit</code> and <code>offset</code>.</li>
+	<li><strong>Parameters.</strong> Required parameters are marked with *. Your assistant sees the full parameter descriptions; this page lists names only.</li>
+</ul>
+
+<h2 id="ts-table">Tables and records</h2>
+<p>Toolset <code>table</code>, 14 tools. Read, count, create, update and delete records; inspect table metadata; create tables and fields; check queries before running them.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="get_table_metadata"><td><code>get_table_metadata</code></td><td><p>Table definition: fields, types and structure from the dictionary.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_table_structure_from_data"><td><code>get_table_structure_from_data</code></td><td><p>Infer a table's structure by sampling its records.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_table_fields"><td><code>get_table_fields</code></td><td><p>Detailed field information for a table.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_table_data"><td><code>get_table_data</code></td><td><p>Query records with an encoded query, field list, ordering and offset pagination (up to 100 per page). The response says whether more pages exist.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>query</code>, <code>fields</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_table_record"><td><code>get_table_record</code></td><td><p>One record by <code>sys_id</code> or by its name field.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>sys_id</code>, <code>name</code>, <code>fields</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_table_record_count"><td><code>get_table_record_count</code></td><td><p>Count the records that match a query.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>query</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="create_table_record"><td><code>create_table_record</code></td><td><p>Create a record, optionally checking mandatory fields first. Supports <code>dry_run</code>.<span class="tag w">writes</span></p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>data</code><span aria-label="required" title="required">*</span>, <code>scope</code>, <code>validateMandatoryFields</code>, <code>dry_run</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="update_table_record"><td><code>update_table_record</code></td><td><p>Update a record by <code>sys_id</code>. Supports <code>dry_run</code>.<span class="tag w">writes</span></p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>data</code><span aria-label="required" title="required">*</span>, <code>validateMandatoryFields</code>, <code>dry_run</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="create_table"><td><code>create_table</code></td><td><p>Create a table directly in <code>sys_db_object</code>, with optional initial columns.<span class="tag w">writes</span></p><p class="params">Parameters: <code>name</code><span aria-label="required" title="required">*</span>, <code>label</code><span aria-label="required" title="required">*</span>, <code>scope</code>, <code>extends</code>, <code>is_extendable</code>, <code>create_access</code>, <code>read_access</code>, <code>update_access</code>, <code>delete_access</code>, <code>ws_access</code>, <code>columns</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="create_field"><td><code>create_field</code></td><td><p>Add a field to a table through <code>sys_dictionary</code>, with choices for choice fields.<span class="tag w">writes</span></p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>name</code><span aria-label="required" title="required">*</span>, <code>type</code><span aria-label="required" title="required">*</span>, <code>label</code>, <code>mandatory</code>, <code>display</code>, <code>read_only</code>, <code>unique</code>, <code>max_length</code>, <code>default_value</code>, <code>reference</code>, <code>reference_qual</code>, <code>choices</code>, <code>choice_type</code>, <code>attributes</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_mandatory_fields"><td><code>get_mandatory_fields</code></td><td><p>List the fields a write must supply: dictionary-mandatory and data-policy-mandatory, reported separately.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="validate_query"><td><code>validate_query</code></td><td><p>Check an encoded query for mistakes that silently match nothing, such as SQL-style <code>AND</code> or <code>ORDER BY</code>. Runs locally, no instance needed.</p><p class="params">Parameters: <code>query</code><span aria-label="required" title="required">*</span></p></td></tr>
+<tr id="delete_table_record"><td><code>delete_table_record</code></td><td><p>Delete one record by <code>sys_id</code>. Supports <code>dry_run</code>.<span class="tag w">writes</span></p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>dry_run</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="delete_table_records"><td><code>delete_table_records</code></td><td><p>Delete several records by <code>sys_id</code>. Supports <code>dry_run</code>.<span class="tag w">writes</span></p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>sys_ids</code><span aria-label="required" title="required">*</span>, <code>dry_run</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-security">Security</h2>
+<p>Toolset <code>security</code>, 3 tools. Read ACLs and table security, and create ACLs.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="get_table_acls"><td><code>get_table_acls</code></td><td><p>List the ACLs on a table.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_security_info"><td><code>get_security_info</code></td><td><p>Security overview for a table.</p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="create_table_acl"><td><code>create_table_acl</code></td><td><p>Create an ACL on a table or field.<span class="tag w">writes</span></p><p class="params">Parameters: <code>table</code><span aria-label="required" title="required">*</span>, <code>operation</code><span aria-label="required" title="required">*</span>, <code>type</code><span aria-label="required" title="required">*</span>, <code>decision_type</code>, <code>security_attribute</code>, <code>admin_overrides</code>, <code>field</code>, <code>condition</code>, <code>script</code>, <code>active</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-attachment">Attachments</h2>
+<p>Toolset <code>attachment</code>, 3 tools. Upload files to records and read attachment metadata.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="upload_attachment"><td><code>upload_attachment</code></td><td><p>Attach a file to a record, from a path or inline content.<span class="tag w">writes</span></p><p class="params">Parameters: <code>tableName</code><span aria-label="required" title="required">*</span>, <code>recordSysId</code><span aria-label="required" title="required">*</span>, <code>fileContent</code>, <code>filePath</code>, <code>fileName</code><span aria-label="required" title="required">*</span>, <code>contentType</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="batch_upload_attachments"><td><code>batch_upload_attachments</code></td><td><p>Attach several files to a record in one call.<span class="tag w">writes</span></p><p class="params">Parameters: <code>tableName</code><span aria-label="required" title="required">*</span>, <code>recordSysId</code><span aria-label="required" title="required">*</span>, <code>files</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_attachment_metadata"><td><code>get_attachment_metadata</code></td><td><p>Metadata for one attachment or for every attachment on a record.</p><p class="params">Parameters: <code>attachmentSysId</code>, <code>tableName</code>, <code>recordSysId</code>, <code>includeDetails</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-application">Applications</h2>
+<p>Toolset <code>application</code>, 3 tools. Scaffold scoped apps and their tables, columns, ACLs and menus through the App Creator template API.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="create_application"><td><code>create_application</code></td><td><p>Create a scaffolded scoped application from a template.<span class="tag w">writes</span></p><p class="params">Parameters: <code>applicationName</code><span aria-label="required" title="required">*</span>, <code>templateSysId</code>, <code>roles</code>, <code>scope</code>, <code>shortDescription</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_template_status"><td><code>get_template_status</code></td><td><p>Check progress of an app-creation template run.</p><p class="params">Parameters: <code>templateInstanceId</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="app_creator_table_operations"><td><code>app_creator_table_operations</code></td><td><p>Scaffold tables, columns, ACLs and menu modules inside an App Creator app that is in development.<span class="tag w">writes</span></p><p class="params">Parameters: <code>action</code><span aria-label="required" title="required">*</span>, <code>appScopeSysId</code>, <code>appName</code>, <code>appScope</code>, <code>table</code>, <code>create</code>, <code>addColumns</code>, <code>addAcls</code>, <code>waitForCompletion</code>, <code>pollEveryMs</code>, <code>timeoutMs</code>, <code>createMenuModules</code>, <code>menuModulesRoles</code>, <code>createMenuModulesParams</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-script_include">Script includes</h2>
+<p>Toolset <code>script_include</code>, 1 tool. Create script includes from built-in templates.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="create_script_include"><td><code>create_script_include</code></td><td><p>Create a script include from a template (basic, AJAX processor, API wrapper, constants, util override). Supports <code>dry_run</code>.<span class="tag w">writes</span><span class="tag w">scripting</span></p><p class="params">Parameters: <code>name</code><span aria-label="required" title="required">*</span>, <code>script</code>, <code>description</code>, <code>client_callable</code>, <code>active</code>, <code>application_scope</code>, <code>dry_run</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-instance">Instances</h2>
+<p>Toolset <code>instance</code>, 8 tools. See which instances you are connected to, check a connection, sign in again, find users, search plugins and scopes, and diff data across instances.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="list_instances"><td><code>list_instances</code></td><td><p>Instances the companion holds sessions for, with the signed-in user and when each session was captured.</p><p class="params">Parameters: <code>instanceUrl</code></p></td></tr>
+<tr id="get_instance_info"><td><code>get_instance_info</code></td><td><p>Live connection check: instance name and type, the build, and whether an upgrade is in progress. It never opens a browser: without a usable session it returns a hint instead. Use <code>get_me</code> to see who you are signed in as.</p><p class="params">Parameters: <code>instanceUrl</code><span aria-label="required" title="required">*</span></p></td></tr>
+<tr id="reauthenticate_instance"><td><code>reauthenticate_instance</code></td><td><p>Open the instance's sign-in page so the extension can capture a fresh session.</p><p class="params">Parameters: <code>instanceUrl</code><span aria-label="required" title="required">*</span></p></td></tr>
+<tr id="pair_browser_extension"><td><code>pair_browser_extension</code></td><td><p>Get a pairing code for the MCP Connector extension, right in the chat.</p><p class="params">Parameters: <code>label</code></p></td></tr>
+<tr id="get_me"><td><code>get_me</code></td><td><p>The signed-in user's name, <code>sys_id</code> and profile, optionally with their management chain.</p><p class="params">Parameters: <code>include_management_chain</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_user"><td><code>get_user</code></td><td><p>Find users by name, with email to tell similar names apart.</p><p class="params">Parameters: <code>name</code><span aria-label="required" title="required">*</span>, <code>email</code>, <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>fields</code>, <code>include_management_chain</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="search_instance_apps"><td><code>search_instance_apps</code></td><td><p>Search plugins (<code>v_plugin</code>) and application scopes (<code>sys_scope</code>) by name in one call.</p><p class="params">Parameters: <code>instanceUrl</code><span aria-label="required" title="required">*</span>, <code>query</code><span aria-label="required" title="required">*</span></p></td></tr>
+<tr id="compare_instance_data"><td><code>compare_instance_data</code></td><td><p>Run the same query on two instances and get records only in A, only in B, and changed fields.</p><p class="params">Parameters: <code>instanceUrlA</code><span aria-label="required" title="required">*</span>, <code>instanceUrlB</code><span aria-label="required" title="required">*</span>, <code>table</code><span aria-label="required" title="required">*</span>, <code>query</code>, <code>fields</code>, <code>match_by</code>, <code>limit</code>, <code>offset</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-service_portal">Service Portal</h2>
+<p>Toolset <code>service_portal</code>, 15 tools. Work with widgets, pages, page layouts and widget instances.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="get_sp_widgets"><td><code>get_sp_widgets</code></td><td><p>List or search widgets by name, category or query.</p><p class="params">Parameters: <code>query</code>, <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>name</code>, <code>category</code>, <code>fields</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_sp_widget"><td><code>get_sp_widget</code></td><td><p>One widget, with its code, by <code>sys_id</code>, id or name.</p><p class="params">Parameters: <code>sys_id</code>, <code>widget_id</code>, <code>name</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="create_sp_widget"><td><code>create_sp_widget</code></td><td><p>Create a widget with template, CSS, client and server scripts.<span class="tag w">writes</span></p><p class="params">Parameters: <code>name</code><span aria-label="required" title="required">*</span>, <code>id</code>, <code>template</code>, <code>css</code>, <code>client_script</code>, <code>script</code>, <code>link</code>, <code>description</code>, <code>category</code>, <code>option_schema</code>, <code>controller_as</code>, <code>public</code>, <code>data_table</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="update_sp_widget"><td><code>update_sp_widget</code></td><td><p>Update a widget.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>data</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="delete_sp_widget"><td><code>delete_sp_widget</code></td><td><p>Delete a widget.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_sp_pages"><td><code>get_sp_pages</code></td><td><p>List or search pages.</p><p class="params">Parameters: <code>query</code>, <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>title</code>, <code>category</code>, <code>fields</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_sp_page"><td><code>get_sp_page</code></td><td><p>One page by <code>sys_id</code> or page id.</p><p class="params">Parameters: <code>sys_id</code>, <code>page_id</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="create_sp_page"><td><code>create_sp_page</code></td><td><p>Create a page.<span class="tag w">writes</span></p><p class="params">Parameters: <code>id</code><span aria-label="required" title="required">*</span>, <code>title</code><span aria-label="required" title="required">*</span>, <code>short_description</code>, <code>css</code>, <code>category</code>, <code>public</code>, <code>draft</code>, <code>roles</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="update_sp_page"><td><code>update_sp_page</code></td><td><p>Update a page.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>data</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="delete_sp_page"><td><code>delete_sp_page</code></td><td><p>Delete a page.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="add_widget_to_page"><td><code>add_widget_to_page</code></td><td><p>Place a widget on a page, creating the container, row and column if needed.<span class="tag w">writes</span></p><p class="params">Parameters: <code>page_sys_id</code><span aria-label="required" title="required">*</span>, <code>widget_sys_id</code><span aria-label="required" title="required">*</span>, <code>column_sys_id</code>, <code>container_order</code>, <code>container_width</code>, <code>column_size</code>, <code>column_size_sm</code>, <code>column_size_lg</code>, <code>instance_title</code>, <code>instance_order</code>, <code>widget_parameters</code>, <code>css</code>, <code>active</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="remove_widget_from_page"><td><code>remove_widget_from_page</code></td><td><p>Remove a widget instance from a page.<span class="tag w">writes</span></p><p class="params">Parameters: <code>instance_sys_id</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="update_widget_instance"><td><code>update_widget_instance</code></td><td><p>Change a widget instance's title, order, parameters, CSS or active state.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>data</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="deactivate_widget_instance"><td><code>deactivate_widget_instance</code></td><td><p>Hide a widget instance without deleting it.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_page_layout"><td><code>get_page_layout</code></td><td><p>A page's full layout tree: containers, rows, columns and widget instances.</p><p class="params">Parameters: <code>page_sys_id</code><span aria-label="required" title="required">*</span>, <code>include_widget_details</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-scripting">Background scripts</h2>
+<p>Toolset <code>scripting</code>, 1 tool. Run server-side JavaScript through Scripts - Background, optionally in a scope or as another user.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="execute_background_script"><td><code>execute_background_script</code></td><td><p>Run server-side JavaScript through Scripts - Background and return its <code>gs.print()</code> output. Accepts a scope and an <code>asUser</code> to impersonate.<span class="tag w">writes</span><span class="tag w">scripting</span></p><p class="params">Parameters: <code>script</code><span aria-label="required" title="required">*</span>, <code>scope</code>, <code>asUser</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-debugging">Debugging</h2>
+<p>Toolset <code>debugging</code>, 5 tools. Read system logs, transaction timings, the ECC queue, the email log and scheduled jobs.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="get_system_logs"><td><code>get_system_logs</code></td><td><p>System log entries, newest first, filtered by level, time window, source or message.</p><p class="params">Parameters: <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>query</code>, <code>since_minutes</code>, <code>since</code>, <code>until</code>, <code>level</code>, <code>min_level</code>, <code>source</code>, <code>message_like</code>, <code>created_by</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_transaction_logs"><td><code>get_transaction_logs</code></td><td><p>Per-request timings: URL, user, SQL time and count, CPU and business rule time.</p><p class="params">Parameters: <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>query</code>, <code>since_minutes</code>, <code>since</code>, <code>until</code>, <code>type</code>, <code>created_by</code>, <code>url_like</code>, <code>min_sql_time_ms</code>, <code>min_cpu_time_ms</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_ecc_queue"><td><code>get_ecc_queue</code></td><td><p>ECC queue messages to and from MID Servers and integrations, with state and errors.</p><p class="params">Parameters: <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>query</code>, <code>since_minutes</code>, <code>since</code>, <code>until</code>, <code>queue</code>, <code>state</code>, <code>agent</code>, <code>topic</code>, <code>include_payload</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_email_log"><td><code>get_email_log</code></td><td><p>Inbound and outbound email with delivery state and errors.</p><p class="params">Parameters: <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>query</code>, <code>since_minutes</code>, <code>since</code>, <code>until</code>, <code>state</code>, <code>type</code>, <code>subject_like</code>, <code>include_body</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="get_scheduled_jobs"><td><code>get_scheduled_jobs</code></td><td><p>Scheduled jobs with state, next and last run; the most overdue come first.</p><p class="params">Parameters: <code>limit</code>, <code>offset</code>, <code>order_by</code>, <code>order_dir</code>, <code>query</code>, <code>since_minutes</code>, <code>since</code>, <code>until</code>, <code>state</code>, <code>name_like</code>, <code>overdue</code>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+<h2 id="ts-update_set">Update sets</h2>
+<p>Toolset <code>update_set</code>, 6 tools. See, list, create, switch, complete and preview update sets.</p>
+<div class="table-scroll"><table class="ref"><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr id="get_current_update_set"><td><code>get_current_update_set</code></td><td><p>The update set selected for you, and whether it came from your preference or the instance default.</p><p class="params">Parameters: <code>instanceUrl</code></p></td></tr>
+<tr id="list_update_sets"><td><code>list_update_sets</code></td><td><p>List update sets, filtered by state or query.</p><p class="params">Parameters: <code>state</code>, <code>query</code>, <code>limit</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="create_update_set"><td><code>create_update_set</code></td><td><p>Create an in-progress update set, optionally in an application scope.<span class="tag w">writes</span></p><p class="params">Parameters: <code>name</code><span aria-label="required" title="required">*</span>, <code>description</code>, <code>application_scope</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="switch_update_set"><td><code>switch_update_set</code></td><td><p>Select an update set for yourself, by <code>sys_id</code> or name.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code>, <code>name</code>, <code>instanceUrl</code></p></td></tr>
+<tr id="complete_update_set"><td><code>complete_update_set</code></td><td><p>Mark an update set complete.<span class="tag w">writes</span></p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+<tr id="preview_update_set"><td><code>preview_update_set</code></td><td><p>What an update set captured, with counts by action and table.</p><p class="params">Parameters: <code>sys_id</code><span aria-label="required" title="required">*</span>, <code>instanceUrl</code></p></td></tr>
+</tbody></table></div>
+
+<h2 id="prompts">Prompts and resources</h2>
+<p>The server also ships prompts. Clients that do not support prompts can read <code>arb_doc_generator</code> and <code>story_generator</code> as resources (<code>prompt://servicenow-mcp/arb/doc_generator</code> and <code>prompt://servicenow-mcp/story/story_generator</code>).</p>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Prompt</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>arb_doc_generator</code></td><td><p>A table relationship diagram (Mermaid ER diagram and relationship table) for a set of tables, for example for an architecture review. Argument: <code>table_names</code>.</p></td></tr>
+		<tr><td><code>story_generator</code></td><td><p>Story details for the <code>rm_story</code> table from a short description. Argument: <code>story_description</code>.</p></td></tr>
+		<tr><td><code>session_timeout_one_day</code></td><td><p>Review the session timeout properties on a non-production instance and set them to one day. Reports the planned changes unless <code>apply</code> is true. Arguments: <code>instance_url</code>, <code>target_minutes</code>, <code>apply</code>.</p></td></tr>
+	</tbody>
+</table></div>
+
+		<nav class="pager" aria-label="Pages"><a class="prev" href="configuration.html"><small>Previous</small>Configuration</a><a class="next" href="extension.html"><small>Next</small>Companion and extension</a></nav>
+	</main>
+</div>
+<footer class="site-footer">
+	<div class="wrap">
+		<div>
+			<p class="disclaimer"><strong>Unofficial.</strong> ServiceNow MCP is an independent open-source project. It is not affiliated with or endorsed by ServiceNow, Inc. ServiceNow is a trademark of ServiceNow, Inc.</p>
+			<p>Version 1.0.0. Apache-2.0 licensed. Built by Prakhar Yadav and contributors.</p>
+		</div>
+		<ul>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp">GitHub</a></li>
+			<li><a href="https://www.npmjs.com/package/@py-element/servicenow-mcp">npm</a></li>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp/releases">Releases</a></li>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp/issues">Issues</a></li>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp/blob/main/LICENSE">License</a></li>
+		</ul>
+	</div>
+</footer>
+<div class="visually-hidden" role="status" aria-live="polite" id="copy-status"></div>
+</body>
+</html>

@@ -1,0 +1,340 @@
+<!-- description: An open-source MCP server that lets Claude, Cursor, VS Code, Windsurf (Devin Desktop) and any MCP client work with your ServiceNow instances: {{TOOL_COUNT}} tools, any instance you can sign in to, with write guardrails and an audit log. -->
+<main id="main">
+<section class="hero">
+	<div class="wrap">
+		<div>
+			<h1>Your AI assistant, on every ServiceNow instance you can sign in to.</h1>
+			<p class="lede">ServiceNow MCP gives Claude, Cursor, VS Code and other MCP clients {{TOOL_COUNT}} tools for records, schema, ACLs, Service Portal, update sets, scripts and logs. Name an instance in any call and it uses the session you already have in your browser.</p>
+			<div class="hero-actions">
+				<a class="btn btn-primary" href="#install">Install</a>
+				<a class="btn btn-quiet" href="install.html">Read the docs</a>
+			</div>
+			<div class="oneliner">
+				<code id="hero-cmd">npx -y @py-element/servicenow-mcp@latest</code>
+				<button type="button" class="copy" data-copy="hero-cmd" aria-label="Copy command">Copy</button>
+			</div>
+			<p class="hero-note">Free and open source under Apache-2.0. Node.js 24.2 or newer.</p>
+		</div>
+
+		<div class="router" data-target="dev">
+			<div class="router-head">
+				<strong>Tool call</strong>
+				<span>from your assistant</span>
+			</div>
+			<pre aria-label="Example tool call"><span class="tool">get_table_record_count</span>
+<span class="k">{</span>
+  <span class="route">"instanceUrl": "https://acme-dev.service-now.com",</span>
+  <span class="k">"table":</span> <span class="s">"incident"</span><span class="k">,</span>
+  <span class="k">"query":</span> <span class="s">"active=true^priority=1"</span>
+<span class="k">}</span></pre>
+			<fieldset class="targets">
+				<legend>Send it to</legend>
+				<div class="opts">
+					<label class="target dev"><input type="radio" name="target" value="dev" checked><span>acme-dev</span></label>
+					<label class="target test"><input type="radio" name="target" value="test"><span>acme-test</span></label>
+					<label class="target default"><input type="radio" name="target" value="default"><span>Default instance</span></label>
+				</div>
+			</fieldset>
+			<dl class="router-result" aria-live="polite">
+				<dt>Instance</dt><dd data-out="instance">acme-dev.service-now.com</dd>
+				<dt>Signed in with</dt><dd data-out="auth">Your browser session, from the MCP Connector extension</dd>
+				<dt>Result</dt><dd><span class="count">{ "count": <span data-out="count">37</span> }</span></dd>
+			</dl>
+		</div>
+	</div>
+</section>
+
+<section class="band" aria-labelledby="what">
+	<div class="wrap">
+		<div class="band-head">
+			<h2 id="what">What it does</h2>
+			<p>It is an MCP server: a small program your AI client starts and talks to. It turns requests into ServiceNow REST calls, made as you, with the permissions you already have.</p>
+		</div>
+		<ul class="pillars">
+			<li>
+				<h3>Works where you work</h3>
+				<p>Claude Code, Claude Desktop, Cursor, VS Code, Windsurf (Devin Desktop) or any MCP client. It runs locally over stdio, or as a Streamable HTTP service.</p>
+			</li>
+			<li>
+				<h3>Any instance, one setup</h3>
+				<p>Pass <code>instanceUrl</code> and the call goes to that instance. Sign in once in Chrome, SSO and MFA included, and the extension hands the session over.</p>
+			</li>
+			<li>
+				<h3>Guardrails you control</h3>
+				<p>Turn off writes or scripts, block tables and fields, limit writes to your scopes, preview changes with dry runs, and keep an audit log.</p>
+			</li>
+		</ul>
+	</div>
+</section>
+
+<section class="band" aria-labelledby="toolsets">
+	<div class="wrap">
+		<div class="band-head">
+			<h2 id="toolsets">{{TOOL_COUNT}} tools in {{TOOLSET_COUNT}} toolsets</h2>
+			<p>All toolsets are on by default. Pick the ones you want with <code>SNC_TOOLSETS</code>, for example <code>table,security,debugging</code>.</p>
+		</div>
+		<table class="manifest">
+			<caption class="visually-hidden">Toolsets and their tools</caption>
+			<thead><tr><th scope="col">Toolset</th><th scope="col" class="n">Tools</th><th scope="col">What it covers</th></tr></thead>
+			<tbody>
+<!--MANIFEST-->
+			</tbody>
+		</table>
+		<p class="legend"><span><span class="swatch"></span>Reads only</span><span><span class="swatch w"></span>Changes data, hidden when <code>SNC_WRITE_ENABLED=false</code></span></p>
+		<p><a href="tools.html">Full tools reference with parameters</a></p>
+	</div>
+</section>
+
+<section class="band" aria-labelledby="instances">
+	<div class="wrap">
+		<div class="band-head">
+			<h2 id="instances">How multi-instance works</h2>
+			<p>You never paste a password or token into your AI client. You sign in to ServiceNow in Chrome as you always do, and a local companion process keeps that session for the server.</p>
+		</div>
+		<div class="flow">
+			<figure class="diagram">
+				<svg viewBox="0 0 760 430" role="img" aria-labelledby="flow-title flow-desc">
+					<title id="flow-title">How a session reaches servicenow-mcp</title>
+					<desc id="flow-desc">The AI assistant calls servicenow-mcp. When it has no session for the instance, servicenow-mcp opens the sign-in page in Chrome. After you sign in, the MCP Connector extension passes the session to the companion on 127.0.0.1, which stores it encrypted. servicenow-mcp reads it from the companion and calls the instance.</desc>
+					<defs>
+						<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0 0 10 5 0 10z"/></marker>
+						<marker id="ah-dev" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-dot dev" d="M0 0 10 5 0 10z"/></marker>
+						<marker id="ah-test" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-dot test" d="M0 0 10 5 0 10z"/></marker>
+						<marker id="ah-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-dot def" d="M0 0 10 5 0 10z"/></marker>
+					</defs>
+
+					<rect class="d-zone" x="6" y="8" width="488" height="352" rx="14"/>
+					<text class="d-zone-label" x="22" y="30">Your machine</text>
+
+					<!-- Boxes -->
+					<rect class="d-box" x="22" y="48" width="190" height="78" rx="10"/>
+					<text class="d-title" x="38" y="80">AI assistant</text>
+					<text class="d-sub" x="38" y="102">Claude, Cursor, VS Code</text>
+
+					<rect class="d-box" x="282" y="48" width="196" height="78" rx="10"/>
+					<text class="d-title" x="298" y="80">servicenow-mcp</text>
+					<text class="d-sub" x="298" y="102">MCP server, stdio or HTTP</text>
+
+					<rect class="d-box" x="22" y="252" width="190" height="90" rx="10"/>
+					<text class="d-title" x="38" y="282">Chrome</text>
+					<text class="d-sub" x="38" y="304">with the MCP Connector</text>
+					<text class="d-sub" x="38" y="322">extension</text>
+
+					<rect class="d-box local" x="282" y="252" width="196" height="90" rx="10"/>
+					<text class="d-title" x="298" y="282">Companion</text>
+					<text class="d-mono" x="298" y="303">127.0.0.1:47600</text>
+					<text class="d-sub" x="298" y="324">encrypted session store</text>
+
+					<rect class="d-box" x="568" y="30" width="182" height="58" rx="10"/>
+					<circle class="d-dot def" cx="588" cy="59" r="6"/>
+					<text class="d-title" x="602" y="56">Default</text>
+					<text class="d-mono" x="602" y="74">SNC_BASE_URL</text>
+
+					<rect class="d-zone" x="558" y="102" width="200" height="156" rx="14"/>
+					<rect class="d-box" x="568" y="112" width="182" height="58" rx="10"/>
+					<circle class="d-dot dev" cx="588" cy="141" r="6"/>
+					<text class="d-title" x="602" y="146">acme-dev</text>
+
+					<rect class="d-box" x="568" y="190" width="182" height="58" rx="10"/>
+					<circle class="d-dot test" cx="588" cy="219" r="6"/>
+					<text class="d-title" x="602" y="224">acme-test</text>
+					<text class="d-zone-label" x="568" y="20">Your instances</text>
+
+					<!-- Lines -->
+					<path class="d-line" d="M212 87H278" marker-end="url(#ah)"/>
+					<path class="d-line" d="M330 126 C330 190 180 190 150 248" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+					<path class="d-line" d="M117 342V400H658V262" marker-end="url(#ah)"/>
+					<path class="d-line" d="M212 297H278" marker-end="url(#ah)"/>
+					<path class="d-line" d="M420 252V130" marker-end="url(#ah)"/>
+					<path class="d-line def" d="M478 70 C520 70 530 59 564 59" marker-end="url(#ah-def)"/>
+					<path class="d-line dev" d="M478 87 C525 87 530 141 564 141" marker-end="url(#ah-dev)"/>
+					<path class="d-line test" d="M478 104 C520 104 530 219 564 219" marker-end="url(#ah-test)"/>
+
+					<!-- Step markers -->
+					<g class="d-step"><circle cx="245" cy="87" r="11"/><text x="245" y="91">1</text></g>
+					<g class="d-step"><circle cx="252" cy="181" r="11"/><text x="252" y="185">2</text></g>
+					<g class="d-step"><circle cx="390" cy="400" r="11"/><text x="390" y="404">3</text></g>
+					<g class="d-step"><circle cx="245" cy="297" r="11"/><text x="245" y="301">4</text></g>
+					<g class="d-step"><circle cx="420" cy="191" r="11"/><text x="420" y="195">5</text></g>
+					<g class="d-step"><circle cx="522" cy="87" r="11"/><text x="522" y="91">6</text></g>
+					<text class="d-label" x="410" y="420" >You sign in: SSO, MFA, as usual</text>
+				</svg>
+				<figcaption>The companion listens on 127.0.0.1 only. A session goes nowhere except to the instance it came from.</figcaption>
+			</figure>
+			<ol class="steps">
+				<li>Your assistant calls a tool with <code>instanceUrl</code> set to an instance.</li>
+				<li>If there is no session for it yet, servicenow-mcp opens the instance's sign-in page in your browser.</li>
+				<li>You sign in the way you normally do.</li>
+				<li>The MCP Connector extension reads the new session and passes it to the companion, which encrypts and stores it.</li>
+				<li>servicenow-mcp reads the session from the companion. You only pair the extension once.</li>
+				<li>The call goes to the instance and the result comes back. When a session expires, the same steps run again inside the call.</li>
+			</ol>
+		</div>
+		<p>Calls without <code>instanceUrl</code> go to the default instance in <code>SNC_BASE_URL</code>, using basic, token or OAuth credentials from your config. <a href="extension.html">Set up the companion and extension</a></p>
+	</div>
+</section>
+
+<section class="band" aria-labelledby="install">
+	<div class="wrap">
+		<div class="band-head">
+			<h2 id="install">Install</h2>
+			<p>Every option runs the same npm package. Pick your client.</p>
+		</div>
+		<div class="tabs">
+			<div class="tablist" role="tablist" aria-label="MCP client">
+				<button type="button" role="tab" id="install-plugin" aria-controls="panel-plugin" aria-selected="true">Claude Code plugin</button>
+				<button type="button" role="tab" id="install-claude-code" aria-controls="panel-claude-code" aria-selected="false" tabindex="-1">Claude Code CLI</button>
+				<button type="button" role="tab" id="install-desktop" aria-controls="panel-desktop" aria-selected="false" tabindex="-1">Claude Desktop</button>
+				<button type="button" role="tab" id="install-cursor" aria-controls="panel-cursor" aria-selected="false" tabindex="-1">Cursor</button>
+				<button type="button" role="tab" id="install-vscode" aria-controls="panel-vscode" aria-selected="false" tabindex="-1">VS Code</button>
+				<button type="button" role="tab" id="install-windsurf" aria-controls="panel-windsurf" aria-selected="false" tabindex="-1">Windsurf</button>
+				<button type="button" role="tab" id="install-http" aria-controls="panel-http" aria-selected="false" tabindex="-1">HTTP server</button>
+				<button type="button" role="tab" id="install-docker" aria-controls="panel-docker" aria-selected="false" tabindex="-1">Docker</button>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-plugin" aria-labelledby="install-plugin" tabindex="0">
+				<p>Run these two commands inside Claude Code:</p>
+				<pre class="code" data-label="Claude Code">
+/plugin marketplace add yadav-prakhar/servicenow-mcp
+/plugin install servicenow-mcp@servicenow-mcp
+</pre>
+				<p>For automatic updates, open <code>/plugin</code>, go to Marketplaces, choose <code>servicenow-mcp</code> and turn on auto-update.</p>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-claude-code" aria-labelledby="install-claude-code" tabindex="0" hidden>
+				<pre class="code" data-label="Terminal">
+claude mcp add --scope user servicenow -- npx -y @py-element/servicenow-mcp@latest
+</pre>
+				<p>To set a default instance, add <code>--env</code> options before the server name. <a href="install.html#claude-code-cli">See the example</a></p>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-desktop" aria-labelledby="install-desktop" tabindex="0" hidden>
+				<p>Download the <code>.mcpb</code> bundle from the <a href="{{GH}}/releases/latest">latest release</a> and open it with Claude Desktop. Or add this to <code>claude_desktop_config.json</code>:</p>
+				<pre class="code" data-label="claude_desktop_config.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "command": "npx",
+      "args": ["-y", "@py-element/servicenow-mcp@latest"]
+    }
+  }
+}
+</pre>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-cursor" aria-labelledby="install-cursor" tabindex="0" hidden>
+				<p>Add this to <code>~/.cursor/mcp.json</code>, or to <code>.cursor/mcp.json</code> in a project:</p>
+				<pre class="code" data-label="mcp.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@py-element/servicenow-mcp@latest"]
+    }
+  }
+}
+</pre>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-vscode" aria-labelledby="install-vscode" tabindex="0" hidden>
+				<pre class="code" data-label="Terminal">
+code --add-mcp '{"name":"servicenow","type":"stdio","command":"npx","args":["-y","@py-element/servicenow-mcp@latest"]}'
+</pre>
+				<p>Or add a <code>servers</code> entry to <code>.vscode/mcp.json</code>. <a href="install.html#vs-code">See the file format</a></p>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-windsurf" aria-labelledby="install-windsurf" tabindex="0" hidden>
+				<p>Windsurf is now Devin Desktop. Add this to <code>~/.config/devin/mcp_config.json</code> (<code>%APPDATA%\devin\mcp_config.json</code> on Windows):</p>
+				<pre class="code" data-label="mcp_config.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "command": "npx",
+      "args": ["-y", "@py-element/servicenow-mcp@latest"]
+    }
+  }
+}
+</pre>
+				<p>Or run <code>devin mcp add -s user servicenow -- npx -y @py-element/servicenow-mcp@latest</code>. An existing entry in the old <code>~/.codeium/windsurf/mcp_config.json</code> keeps working. <a href="install.html#windsurf">More on Windsurf</a></p>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-http" aria-labelledby="install-http" tabindex="0" hidden>
+				<pre class="code" data-label="Terminal">
+npx -y @py-element/servicenow-mcp@latest --transport http --port 3000
+</pre>
+				<p>Point your client at <code>http://127.0.0.1:3000/mcp</code> with <code>Authorization: Bearer &lt;token&gt;</code>. On loopback the server generates the token into a file and prints its path; anything else requires your own in <code>SNC_MCP_HTTP_AUTH_TOKEN</code>. <a href="install.html#http">More on HTTP</a></p>
+			</div>
+
+			<div class="tabpanel" role="tabpanel" id="panel-docker" aria-labelledby="install-docker" tabindex="0" hidden>
+				<pre class="code" data-label="Terminal">
+docker run -i --rm \
+  -e SNC_BASE_URL=https://acme.service-now.com \
+  -e SNC_AUTH_TYPE=basic -e SNC_USER -e SNC_PASS \
+  ghcr.io/yadav-prakhar/servicenow-mcp:latest
+</pre>
+				<p>The container talks to one default instance with basic, token or OAuth credentials. It cannot use browser sessions. <a href="install.html#docker">More on Docker</a></p>
+			</div>
+		</div>
+		<p class="tabs-after">Next, connect instances: <a href="extension.html">install the browser extension and pair it</a>, or <a href="configuration.html#default-instance">set a default instance</a> with credentials.</p>
+	</div>
+</section>
+
+<section class="band" aria-labelledby="security">
+	<div class="wrap">
+		<div class="band-head">
+			<h2 id="security">Security</h2>
+			<p>The assistant acts as you, so ServiceNow's own ACLs still apply. On top of that, you decide what it may change.</p>
+		</div>
+		<dl class="guards">
+			<div><dt>Read-only mode</dt><dd><code>SNC_WRITE_ENABLED=false</code> hides the {{WRITE_COUNT}} tools that change data and refuses them if called anyway.</dd></div>
+			<div><dt>Scripts off</dt><dd><code>SNC_SCRIPTING_ENABLED=false</code> turns off background scripts and script include creation.</dd></div>
+			<div><dt>Tables, fields and scopes</dt><dd>Block tables and fields with denylists, and confine record writes to table prefixes such as <code>u_,x_acme_</code>. Password fields are always blocked. <a href="security.html#guardrail-reach">Which tools they cover</a></dd></div>
+			<div><dt>Dry runs</dt><dd>Record create, update and delete, and script include creation, can show what they would change without writing.</dd></div>
+			<div><dt>Audit log</dt><dd>Every write call is appended to a local JSONL file: tool, table, field names and a payload hash. Field values are never written.</dd></div>
+			<div><dt>Local, encrypted sessions</dt><dd>The companion listens on 127.0.0.1 only, accepts only signed requests, proves every answer, and encrypts sessions with AES-256-GCM. The key lives in your OS keychain or a file only you can read.</dd></div>
+		</dl>
+		<p><a href="security.html">Read the security model</a></p>
+	</div>
+</section>
+
+<section class="band faq" aria-labelledby="faq">
+	<div class="wrap">
+		<div class="band-head">
+			<h2 id="faq">Questions</h2>
+		</div>
+		<details>
+			<summary>Is this an official ServiceNow product?</summary>
+			<div><p>No. ServiceNow MCP is an independent open-source project. It is not affiliated with or endorsed by ServiceNow, Inc. It uses the standard REST APIs and UI endpoints of your instance.</p></div>
+		</details>
+		<details>
+			<summary>Do I need the browser extension?</summary>
+			<div><p>Only for working across instances with your own browser session. For a single instance, set <code>SNC_BASE_URL</code> with basic, token or OAuth credentials and leave the extension out. <a href="configuration.html#default-instance">Default instance setup</a></p></div>
+		</details>
+		<details>
+			<summary>Where does my session data go?</summary>
+			<div><p>From the extension to the companion on 127.0.0.1, and from the server to the instance it belongs to. Nothing else. The extension also asks the instance itself who is signed in, to confirm a capture. There is no telemetry or analytics in the server, the companion or the extension.</p></div>
+		</details>
+		<details>
+			<summary>Does it work with SSO and MFA?</summary>
+			<div><p>Yes. You sign in through your usual identity provider in Chrome. The extension picks up the session once you land on the instance.</p></div>
+		</details>
+		<details>
+			<summary>Which browsers are supported?</summary>
+			<div><p>Chrome 120 or newer, and other Chromium browsers that support Manifest V3 extensions, such as Edge and Brave. Use <code>SNC_BROWSER</code> to choose which browser opens sign-in pages.</p></div>
+		</details>
+		<details>
+			<summary>What can the assistant do on my instance?</summary>
+			<div><p>Whatever your user can do, limited further by the guardrails you set. It never gets more rights than the account it signs in as. Start with <code>SNC_WRITE_ENABLED=false</code> if you want to look before you let it change anything.</p></div>
+		</details>
+		<details>
+			<summary>Does it work with custom domains and local instances?</summary>
+			<div><p>Yes. The extension has access to <code>*.service-now.com</code> by default and asks for access to other sites one at a time, when you add them.</p></div>
+		</details>
+		<details>
+			<summary>How do I stay up to date?</summary>
+			<div><p>The <code>@latest</code> tag in the <code>npx</code> command fetches new releases when your client restarts the server. The Claude Code plugin can update itself. <a href="install.html#updates">All update options</a></p></div>
+		</details>
+	</div>
+</section>
+</main>

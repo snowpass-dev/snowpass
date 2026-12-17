@@ -1,0 +1,23 @@
+{
+	"command": "docker",
+	"args": [
+		"run",
+		"-i",
+		"--rm",
+		"-e",
+		"SNC_BASE_URL",
+		"-e",
+		"SNC_AUTH_TYPE",
+		"-e",
+		"SNC_USER",
+		"-e",
+		"SNC_PASS",
+		"ghcr.io/yadav-prakhar/servicenow-mcp"
+	],
+	"env": {
+		"SNC_BASE_URL": "https://dev12345.service-now.com",
+		"SNC_AUTH_TYPE": "basic",
+		"SNC_USER": "your-username",
+		"SNC_PASS": "your-password"
+	}
+}

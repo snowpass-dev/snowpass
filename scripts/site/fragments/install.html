@@ -1,0 +1,194 @@
+<!-- description: Install ServiceNow MCP in Claude Code, Claude Desktop, Cursor, VS Code, Windsurf (Devin Desktop), as a Streamable HTTP server or with Docker, and keep it up to date. -->
+<h1>Installation</h1>
+<p class="intro">Every install method runs the same npm package, <code>@py-element/servicenow-mcp</code>. Set up your client first, then connect instances.</p>
+
+<h2 id="before">Before you start</h2>
+<ul>
+	<li>Node.js 24.2 or newer, so that <code>npx</code> can run the server. Docker needs no Node.js.</li>
+	<li>An MCP client.</li>
+	<li>A way to reach your instances: the <a href="extension.html">browser extension</a> for your own browser sessions on any number of instances, or <a href="configuration.html#default-instance">credentials for one default instance</a>. You can use both.</li>
+</ul>
+
+<h2 id="claude-code-plugin">Claude Code plugin</h2>
+<p>The plugin registers the server for you. Run these inside Claude Code:</p>
+<pre class="code" data-label="Claude Code">
+/plugin marketplace add yadav-prakhar/servicenow-mcp
+/plugin install servicenow-mcp@servicenow-mcp
+</pre>
+<p>To get new versions automatically, open <code>/plugin</code>, go to Marketplaces, choose <code>servicenow-mcp</code> and turn on auto-update.</p>
+
+<h2 id="claude-code-cli">Claude Code CLI</h2>
+<pre class="code" data-label="Terminal">
+claude mcp add --scope user servicenow -- npx -y @py-element/servicenow-mcp@latest
+</pre>
+<p>To give it a default instance as well, put <code>--env</code> options before the server name:</p>
+<pre class="code" data-label="Terminal">
+claude mcp add --scope user \
+  --env SNC_BASE_URL=https://acme.service-now.com \
+  --env SNC_AUTH_TYPE=basic \
+  --env SNC_USER=your.user \
+  --env SNC_PASS=your-password \
+  servicenow -- npx -y @py-element/servicenow-mcp@latest
+</pre>
+<p>Check it with <code>claude mcp get servicenow</code>. <code>--scope user</code> makes it available in every project; leave it out to add it to the current project only.</p>
+
+<h2 id="claude-desktop">Claude Desktop</h2>
+<h3>Bundle</h3>
+<p>Download the <code>.mcpb</code> file from the <a href="{{GH}}/releases/latest">latest GitHub release</a> and open it with Claude Desktop, or drag it onto Settings, Extensions.</p>
+<h3>Config file</h3>
+<p>Or edit <code>claude_desktop_config.json</code>: <code>~/Library/Application Support/Claude/</code> on macOS, <code>%APPDATA%\Claude\</code> on Windows. Restart Claude Desktop afterwards.</p>
+<pre class="code" data-label="claude_desktop_config.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "command": "npx",
+      "args": ["-y", "@py-element/servicenow-mcp@latest"],
+      "env": {
+        "SNC_BASE_URL": "https://acme.service-now.com",
+        "SNC_AUTH_TYPE": "basic",
+        "SNC_USER": "your.user",
+        "SNC_PASS": "your-password"
+      }
+    }
+  }
+}
+</pre>
+<p>The <code>env</code> block is optional. Leave it out if you only use the browser extension.</p>
+
+<h2 id="cursor">Cursor</h2>
+<p>Add the server to <code>~/.cursor/mcp.json</code> for every project, or to <code>.cursor/mcp.json</code> in one project:</p>
+<pre class="code" data-label="mcp.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@py-element/servicenow-mcp@latest"]
+    }
+  }
+}
+</pre>
+
+<h2 id="vs-code">VS Code</h2>
+<p>Add it from a terminal:</p>
+<pre class="code" data-label="Terminal">
+code --add-mcp '{"name":"servicenow","type":"stdio","command":"npx","args":["-y","@py-element/servicenow-mcp@latest"]}'
+</pre>
+<p>Or add it to <code>.vscode/mcp.json</code> in a workspace. VS Code uses a <code>servers</code> key:</p>
+<pre class="code" data-label=".vscode/mcp.json">
+{
+  "servers": {
+    "servicenow": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@py-element/servicenow-mcp@latest"]
+    }
+  }
+}
+</pre>
+
+<h2 id="windsurf">Windsurf (Devin Desktop) and other clients</h2>
+<p>Windsurf is now called Devin Desktop. It reads MCP servers from <code>~/.config/devin/mcp_config.json</code> (<code>%APPDATA%\devin\mcp_config.json</code> on Windows), the same file the Devin CLI uses. The CLI can add the entry for you:</p>
+<pre class="code" data-label="Terminal">
+devin mcp add -s user servicenow -- npx -y @py-element/servicenow-mcp@latest
+</pre>
+<p>Current builds still read the old Windsurf file, <code>~/.codeium/windsurf/mcp_config.json</code>, so an existing entry there keeps working. New setups should use the Devin file. Most other clients accept the same shape:</p>
+<pre class="code" data-label="mcp_config.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "command": "npx",
+      "args": ["-y", "@py-element/servicenow-mcp@latest"]
+    }
+  }
+}
+</pre>
+
+<h2 id="http">Streamable HTTP</h2>
+<p>Run the server as a long-lived process when your client connects over HTTP, or when several clients should share one server.</p>
+<pre class="code" data-label="Terminal">
+npx -y @py-element/servicenow-mcp@latest --transport http --port 3000
+</pre>
+<p>The endpoint is <code>http://127.0.0.1:3000/mcp</code>, with a liveness probe at <code>/healthz</code>. Every request needs a bearer token. Unless you set <code>SNC_MCP_HTTP_AUTH_TOKEN</code>, the server creates one on first start in <code>http.token</code> in its state folder and prints that file's path to stderr:</p>
+<pre class="code" data-label="stderr">
+ServiceNow MCP HTTP bearer token written to: /home/you/.local/state/servicenow-mcp/http.token (send "Authorization: Bearer <file contents>"; set SNC_MCP_HTTP_AUTH_TOKEN to choose your own)
+</pre>
+<p>The file is <code>~/.local/state/servicenow-mcp/http.token</code> on macOS and Linux (<code>$XDG_STATE_HOME/servicenow-mcp/http.token</code> if you set that variable) and <code>%LOCALAPPDATA%\servicenow-mcp\http.token</code> on Windows. On macOS and Linux it is created with mode 0600, so only your user can read it. Later starts reuse it. Delete it to get a new token on the next start. To print it:</p>
+<pre class="code" data-label="Terminal">
+# macOS and Linux
+cat ~/.local/state/servicenow-mcp/http.token
+# Windows (PowerShell)
+Get-Content "$env:LOCALAPPDATA\servicenow-mcp\http.token"
+</pre>
+<p>In Claude Code:</p>
+<pre class="code" data-label="Terminal">
+claude mcp add --transport http servicenow http://127.0.0.1:3000/mcp \
+  --header "Authorization: Bearer $(cat ~/.local/state/servicenow-mcp/http.token)"
+</pre>
+<p>In a JSON config such as Cursor's <code>mcp.json</code>, paste the file's contents after <code>Bearer</code>:</p>
+<pre class="code" data-label="mcp.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "url": "http://127.0.0.1:3000/mcp",
+      "headers": { "Authorization": "Bearer snmcp_http_..." }
+    }
+  }
+}
+</pre>
+<ul>
+	<li>It binds 127.0.0.1 by default. To accept other machines, set <code>--host 0.0.0.0</code> (or <code>SNC_MCP_HTTP_HOST</code>) and your own token of at least 32 characters in <code>SNC_MCP_HTTP_AUTH_TOKEN</code>. The server refuses to start on a non-loopback address without one, because nobody on another machine could read a generated file.</li>
+	<li>Clients send <code>Authorization: Bearer &lt;token&gt;</code>. Put TLS in front with a reverse proxy.</li>
+	<li>Host and Origin headers are checked on every request, which blocks DNS-rebinding attacks from web pages.</li>
+	<li>Flags override environment variables: <code>--transport</code>, <code>--host</code>, <code>--port</code> and <code>--path</code> match <code>SNC_MCP_TRANSPORT</code>, <code>SNC_MCP_HTTP_HOST</code>, <code>SNC_MCP_HTTP_PORT</code> and <code>SNC_MCP_HTTP_PATH</code>.</li>
+</ul>
+
+<h2 id="docker">Docker</h2>
+<p>The image is <code>ghcr.io/yadav-prakhar/servicenow-mcp</code>, for <code>linux/amd64</code> and <code>linux/arm64</code>, and pulls without a login. A container cannot reach your browser or the companion, so it works with one default instance using basic, token or OAuth credentials.</p>
+<pre class="code" data-label="mcp.json">
+{
+  "mcpServers": {
+    "servicenow": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "-e", "SNC_BASE_URL", "-e", "SNC_AUTH_TYPE",
+        "-e", "SNC_USER", "-e", "SNC_PASS",
+        "ghcr.io/yadav-prakhar/servicenow-mcp:latest"
+      ],
+      "env": {
+        "SNC_BASE_URL": "https://acme.service-now.com",
+        "SNC_AUTH_TYPE": "basic",
+        "SNC_USER": "your.user",
+        "SNC_PASS": "your-password"
+      }
+    }
+  }
+}
+</pre>
+<p>Passing <code>-e NAME</code> without a value forwards the variable from the client's environment, so secrets stay out of the argument list. To reach an instance on your own machine from the container, use <code>host.docker.internal</code> instead of <code>localhost</code>.</p>
+
+<h2 id="extension">Browser extension</h2>
+<p>To work with your own browser sessions on any instance, install the MCP Connector for ServiceNow extension and pair it with the companion. A Chrome Web Store listing is coming soon; until then:</p>
+<ol>
+	<li>Download the extension zip from the <a href="{{GH}}/releases/latest">latest release</a> and unzip it.</li>
+	<li>Open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked and select the unzipped folder.</li>
+	<li>Run the pairing command and paste the code it prints into the extension's popup:</li>
+</ol>
+<pre class="code" data-label="Terminal">
+npx -y @py-element/servicenow-mcp@latest companion pair
+</pre>
+<p><a href="extension.html">Full companion and extension guide</a></p>
+
+<h2 id="updates">Staying up to date</h2>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Install</th><th scope="col">How it updates</th></tr></thead>
+	<tbody>
+		<tr><td><code>npx …@latest</code></td><td><p>Resolves the newest release each time your client starts the server. Restart the client, or the server from its MCP settings, to pick up a new version.</p></td></tr>
+		<tr><td>Claude Code plugin</td><td><p>Turn on auto-update for the <code>servicenow-mcp</code> marketplace in <code>/plugin</code>, or update it from the same screen.</p></td></tr>
+		<tr><td>Claude Desktop bundle</td><td><p>Install the newer <code>.mcpb</code> from the releases page over the old one.</p></td></tr>
+		<tr><td>Docker</td><td><p>Use <code>:latest</code> for every release or <code>:1</code> to stay on 1.x, and pull again to update.</p></td></tr>
+		<tr><td>Extension</td><td><p>The Chrome Web Store version will update itself. An unpacked copy does not: replace the folder with the new release and click reload on its card in <code>chrome://extensions</code>.</p></td></tr>
+		<tr><td>Companion</td><td><p>When the server finds an older companion, it asks it to restart once. A companion the server started itself comes back on the server's version. A login service from <code>companion install</code> is restarted by its service manager: one that runs <code>npx @latest</code> picks up the new release; one that runs a global install comes back on whatever version is installed, so update that with <code>npm install -g @py-element/servicenow-mcp@latest</code>.</p></td></tr>
+	</tbody>
+</table></div>

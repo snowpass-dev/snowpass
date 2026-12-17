@@ -1,0 +1,14 @@
+{
+	"mcpServers": {
+		"servicenow": {
+			"command": "npx",
+			"args": ["-y", "@py-element/servicenow-mcp@latest"],
+			"env": {
+				"SNC_BASE_URL": "${user_config.instance_url}",
+				"SNC_USER": "${user_config.username}",
+				"SNC_PASS": "${user_config.password}",
+				"SNC_TOOLSETS": "${user_config.toolsets}"
+			}
+		}
+	}
+}

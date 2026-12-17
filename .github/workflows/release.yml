@@ -1,0 +1,271 @@
+name: Release
+
+# Push a tag such as v1.2.3 (matching package.json) to publish everything:
+#   npm, GitHub Release with the extension zip and .mcpb, GHCR image, MCP Registry.
+# The image and the registry entry are published only after npm succeeds.
+# One-time setup (see CONTRIBUTING.md, "Releasing"): the repository must be public; the first
+# npm publish uses the NPM_TOKEN secret because trusted publishing can only be configured for a
+# package that already exists; after that, configure npm trusted publishing for this workflow
+# and delete NPM_TOKEN. Trusted publishing from a public repository adds provenance
+# automatically; token publishes have none.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PACKAGE_NAME: "@py-element/servicenow-mcp"
+
+jobs:
+  verify:
+    name: Verify, build and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check the tag matches package.json
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: node scripts/sync-version.mjs --check
+      - run: node scripts/validate-manifests.mjs
+      - run: npm run format:check
+      - run: npm run build
+      - run: npm test # server and extension tests
+      - name: Pack the browser extension
+        run: node scripts/pack-extension.mjs
+      - name: Build the Claude Desktop bundle
+        run: node scripts/build-mcpb.mjs
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          const version = process.env.VERSION
+          const lines = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/)
+          const start = lines.findIndex((line) => line.startsWith(`## [${version}]`))
+          if (start === -1) throw new Error(`CHANGELOG.md has no "## [${version}]" section`)
+          let end = lines.findIndex((line, i) => i > start && /^## \[/.test(line))
+          if (end === -1) end = lines.length
+          const body = lines.slice(start + 1, end).join('\n').replace(/^\[[^\]]+\]: .*$/gm, '').trim()
+          if (!body) throw new Error(`The ${version} section of CHANGELOG.md is empty`)
+          writeFileSync('dist-artifacts/RELEASE_NOTES.md', body + '\n')
+          JS
+      - name: Checksums
+        working-directory: dist-artifacts
+        run: sha256sum *.zip *.mcpb > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: dist-artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+  npm:
+    name: Publish to npm
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC), which also adds provenance
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Use npm 11.5.1 or later (required for trusted publishing)
+        run: |
+          set -euo pipefail
+          if ! node -e "const [a,b,c]=process.argv[1].split('.').map(Number);process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm -v)"; then
+            npm install -g npm@^11.5.1 --registry https://registry.npmjs.org
+          fi
+          npm -v
+      - run: npm ci
+      - name: Publish
+        run: |
+          set -euo pipefail
+          if npm view "${PACKAGE_NAME}@${VERSION}" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "${PACKAGE_NAME}@${VERSION} is already on npm; skipping."
+            exit 0
+          fi
+          tag=latest
+          if [ "$PRERELEASE" = "true" ]; then tag=next; fi
+          if [ -n "$NPM_TOKEN" ]; then
+            # Token publishing. Without NPM_TOKEN, npm uses trusted publishing (OIDC) instead.
+            echo "//registry.npmjs.org/:_authToken=\${NPM_TOKEN}" > "$RUNNER_TEMP/.npmrc"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc"
+          fi
+          # No --provenance: trusted publishing from a public repository adds it automatically, and
+          # the flag makes a token publish fail while the repository is private.
+          npm publish --access public --tag "$tag" --registry https://registry.npmjs.org
+
+  docker:
+    name: Publish container image
+    # After npm: a failed npm publish must not leave an image with no matching package.
+    # The first push creates a private GHCR package; make it public once (CONTRIBUTING.md).
+    needs: [verify, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}},enable=${{ needs.verify.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.verify.outputs.prerelease == 'false' }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            NODE_IMAGE=mirror.gcr.io/library/node:24-alpine
+            VERSION=${{ needs.verify.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: mode=max
+          sbom: true
+
+  github-release:
+    name: GitHub Release
+    needs: [verify, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.verify.outputs.version }}
+      PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: dist-artifacts
+      - name: Create or update the release
+        run: |
+          set -euo pipefail
+          assets=(dist-artifacts/*.zip dist-artifacts/*.mcpb dist-artifacts/SHA256SUMS.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            flags=()
+            if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); else flags+=(--latest); fi
+            gh release create "$TAG" "${assets[@]}" --verify-tag --title "v${VERSION}" \
+              --notes-file dist-artifacts/RELEASE_NOTES.md "${flags[@]}"
+          fi
+
+  mcp-registry:
+    name: Publish to the MCP Registry
+    needs: [verify, npm]
+    if: needs.verify.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # mcp-publisher login github-oidc
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.34
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Wait for the npm versions in server.json
+        timeout-minutes: 10
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          import { setTimeout as sleep } from 'node:timers/promises'
+          const { packages = [] } = JSON.parse(readFileSync('server.json', 'utf8'))
+          const npm = 'https://registry.npmjs.org'
+          for (const { registryType, identifier, version, registryBaseUrl } of packages) {
+            if (registryType !== 'npm') continue
+            if (registryBaseUrl && registryBaseUrl !== npm) throw Error('Expected public npm')
+            if (!identifier || !version) throw Error('Missing npm package name or version')
+            const url = npm + '/' + encodeURIComponent(identifier) + '/' + encodeURIComponent(version)
+            console.log('Checking', url)
+            while (true) {
+              const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) })
+              if (res.status === 404) {
+                await res.body.cancel()
+                await sleep(15000)
+                continue
+              }
+              if (!res.ok) throw Error('npm returned HTTP ' + res.status)
+              const meta = await res.json()
+              if (meta.name !== identifier || meta.version !== version) throw Error('Expected an exact npm release')
+              break
+            }
+          }
+          JS
+      - name: Authenticate to the MCP Registry
+        run: ./mcp-publisher login github-oidc
+      - name: Publish server.json
+        run: ./mcp-publisher publish

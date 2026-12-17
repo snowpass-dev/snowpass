@@ -1,0 +1,42 @@
+{
+	"name": "servicenow-mcp",
+	"displayName": "ServiceNow MCP (unofficial)",
+	"version": "1.0.0",
+	"description": "MCP server and skills for working with ServiceNow instances: tables, ACLs, scripts, update sets, Service Portal and logs, across many instances. Unofficial, not affiliated with or endorsed by ServiceNow.",
+	"author": {
+		"name": "Prakhar Yadav",
+		"url": "https://github.com/yadav-prakhar"
+	},
+	"homepage": "https://yadav-prakhar.github.io/servicenow-mcp/",
+	"repository": "https://github.com/yadav-prakhar/servicenow-mcp",
+	"license": "Apache-2.0",
+	"keywords": ["servicenow", "mcp", "itsm", "low-code", "update-sets"],
+	"userConfig": {
+		"instance_url": {
+			"type": "string",
+			"title": "Default instance URL (optional)",
+			"description": "For example https://dev12345.service-now.com. With a username and password, calls without instanceUrl use them; without, they use the browser session the MCP Connector extension stored for it. Leave blank to name an instance in every request.",
+			"default": ""
+		},
+		"username": {
+			"type": "string",
+			"title": "Username (optional)",
+			"description": "ServiceNow user for basic authentication against the default instance. Leave blank when using the browser extension.",
+			"default": ""
+		},
+		"password": {
+			"type": "string",
+			"title": "Password (optional)",
+			"description": "Password for the username above. Stored in Claude Code's credential store, never in settings.json.",
+			"sensitive": true,
+			"default": ""
+		},
+		"toolsets": {
+			"type": "string",
+			"title": "Toolsets",
+			"description": "Comma-separated toolsets to enable: all, dev, or names such as table,security,update_set,instance.",
+			"default": "all"
+		}
+	},
+	"icon": "./icon.png"
+}

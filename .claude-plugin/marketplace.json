@@ -1,0 +1,17 @@
+{
+	"name": "servicenow-mcp",
+	"description": "Unofficial ServiceNow MCP server for Claude Code. Not affiliated with or endorsed by ServiceNow.",
+	"owner": {
+		"name": "Prakhar Yadav",
+		"url": "https://github.com/yadav-prakhar"
+	},
+	"plugins": [
+		{
+			"name": "servicenow-mcp",
+			"source": "./plugin",
+			"description": "Work with ServiceNow instances from Claude Code: tables, ACLs, scripts, update sets, Service Portal and logs. Unofficial, not affiliated with ServiceNow.",
+			"category": "development",
+			"tags": ["servicenow", "mcp", "itsm", "low-code"]
+		}
+	]
+}

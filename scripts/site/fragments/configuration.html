@@ -1,0 +1,136 @@
+<!-- description: Every ServiceNow MCP environment variable: default instance and auth, toolsets, transports, write guardrails, audit log and companion settings. -->
+<h1>Configuration</h1>
+<p class="intro">ServiceNow MCP is configured with environment variables. Set them in your client's MCP config (its <code>env</code> block), in your shell, or in a <code>.env</code> file in your user config folder.</p>
+
+<div class="callout"><p>You do not need any variables to start: with the browser extension, every call that names an <code>instanceUrl</code> works without configuration. There are no built-in instances or credentials.</p></div>
+
+<h2 id="env-file">The .env file</h2>
+<p>The server reads one <code>.env</code> file, if it exists:</p>
+<ul>
+	<li><code>~/.config/servicenow-mcp/.env</code> on macOS and Linux (<code>$XDG_CONFIG_HOME/servicenow-mcp/.env</code> if <code>XDG_CONFIG_HOME</code> is set);</li>
+	<li><code>%APPDATA%\servicenow-mcp\.env</code> on Windows;</li>
+	<li>or the file named by <code>SNC_ENV_FILE</code>.</li>
+</ul>
+<p>A <code>.env</code> in the current working directory is never read. MCP clients start the server inside whatever project you have open, and that project's files should not be able to point the server at another instance or turn guardrails back on. Only <code>SNC_*</code> and <code>LOG_LEVEL</code> lines are applied, a variable already set in the environment always wins, and empty values count as unset.</p>
+
+<h2 id="default-instance">Default instance</h2>
+<p>Calls without <code>instanceUrl</code> go to one default instance, <code>SNC_BASE_URL</code>. Give it credentials with one of the auth types below. If you set <code>SNC_BASE_URL</code> without any credentials, calls without <code>instanceUrl</code> use the browser session the extension stored for that instance, as if each call had named it. Setting only one of the two credential variables is a startup error.</p>
+<h3>Basic</h3>
+<pre class="code" data-label=".env">
+SNC_BASE_URL=https://acme.service-now.com
+SNC_AUTH_TYPE=basic
+SNC_USER=your.user
+SNC_PASS=your-password
+</pre>
+<h3>OAuth 2.0</h3>
+<p>Create an OAuth API endpoint for external clients on the instance (System OAuth, Application Registry) and use its client ID and secret. The server gets tokens from the instance's <code>/oauth_token.do</code> endpoint, with the password grant when <code>SNC_USER</code> and <code>SNC_PASS</code> are set and the client credentials grant otherwise.</p>
+<pre class="code" data-label=".env">
+SNC_BASE_URL=https://acme.service-now.com
+SNC_AUTH_TYPE=oauth
+SNC_CLIENT_ID=your-client-id
+SNC_CLIENT_SECRET=your-client-secret
+SNC_USER=your.user
+SNC_PASS=your-password
+</pre>
+<h3>Token</h3>
+<p><code>SNC_AUTH_TYPE=token</code> uses <code>SNC_USER</code> and <code>SNC_PASS</code> to obtain a token, or an existing one from <code>SNC_ACCESS_TOKEN</code>.</p>
+
+<h2 id="reference">Reference</h2>
+<h3 id="ref-instance">Default instance and auth</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_BASE_URL</code></td><td>none</td><td><p>The default instance, used when a call has no <code>instanceUrl</code>. Without credentials, its browser session is used.</p></td></tr>
+		<tr><td><code>SNC_AUTH_TYPE</code></td><td><code>basic</code></td><td><p><code>basic</code>, <code>token</code> or <code>oauth</code>.</p></td></tr>
+		<tr><td><code>SNC_USER</code></td><td>none</td><td><p>User name for basic and token auth, and for the OAuth password grant. Set it together with <code>SNC_PASS</code>, or leave both unset.</p></td></tr>
+		<tr><td><code>SNC_PASS</code></td><td>none</td><td><p>Password for that user.</p></td></tr>
+		<tr><td><code>SNC_CLIENT_ID</code></td><td>none</td><td><p>OAuth client ID. Required when <code>SNC_AUTH_TYPE=oauth</code>.</p></td></tr>
+		<tr><td><code>SNC_CLIENT_SECRET</code></td><td>none</td><td><p>OAuth client secret. Required when <code>SNC_AUTH_TYPE=oauth</code>.</p></td></tr>
+		<tr><td><code>SNC_ACCESS_TOKEN</code></td><td>none</td><td><p>An existing access token for token or OAuth auth. Usually managed for you.</p></td></tr>
+		<tr><td><code>SNC_REFRESH_TOKEN</code></td><td>none</td><td><p>An existing OAuth refresh token. Usually managed for you.</p></td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-toolsets">Toolsets</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_TOOLSETS</code></td><td>all toolsets</td><td>
+			<p>Comma-separated toolsets to enable: <code>table</code>, <code>security</code>, <code>attachment</code>, <code>application</code>, <code>script_include</code>, <code>instance</code>, <code>service_portal</code>, <code>scripting</code>, <code>debugging</code>, <code>update_set</code>.</p>
+			<p>Shortcuts: <code>all</code>, <code>default</code> (every default-enabled toolset, currently all of them) and <code>dev</code> (table, security, attachment, application, script_include, service_portal). They combine: <code>dev,instance</code>. Unknown names are skipped with a warning.</p>
+		</td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-transport">Transport</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_MCP_TRANSPORT</code></td><td><code>stdio</code></td><td><p><code>stdio</code> for clients that start the server themselves, <code>http</code> for Streamable HTTP. Same as <code>--transport</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_HOST</code></td><td><code>127.0.0.1</code></td><td><p>Interface to bind. Anything other than loopback requires <code>SNC_MCP_HTTP_AUTH_TOKEN</code>. Same as <code>--host</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_PORT</code></td><td><code>3000</code></td><td><p>Port to bind. <code>0</code> picks a free port (the <code>--port</code> flag accepts 1 to 65535 only). Same as <code>--port</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_PATH</code></td><td><code>/mcp</code></td><td><p>Path of the MCP endpoint. <code>/healthz</code> is reserved for the liveness probe. Same as <code>--path</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_AUTH_TOKEN</code></td><td>generated on loopback</td><td><p>Bearer token every HTTP request must carry, <code>/healthz</code> included. At least 32 printable characters. When unset on a loopback host, the server creates a random token once in <code>http.token</code> in the state folder (<code>~/.local/state/servicenow-mcp/</code> on macOS and Linux, <code>%LOCALAPPDATA%\servicenow-mcp\</code> on Windows), readable only by you, and prints the file's path (never the token) to stderr. A non-loopback host requires this variable.</p></td></tr>
+	</tbody>
+</table></div>
+<p>The HTTP server accepts request bodies up to 4 MiB and keeps at most 100 sessions, each closed after 30 minutes idle.</p>
+
+<h3 id="ref-guardrails">Write guardrails</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_WRITE_ENABLED</code></td><td><code>true</code></td><td><p><code>false</code> hides every tool that changes data and refuses it if called.</p></td></tr>
+		<tr><td><code>SNC_SCRIPTING_ENABLED</code></td><td><code>true</code></td><td><p><code>false</code> hides and refuses <code>execute_background_script</code> and <code>create_script_include</code>.</p></td></tr>
+		<tr><td><code>SNC_TABLE_DENYLIST</code></td><td>none</td><td><p>Comma-separated tables that the table-aware write tools may not write to, for example <code>sys_user,sys_script</code>. <a href="security.html#guardrail-reach">Which tools it covers</a></p></td></tr>
+		<tr><td><code>SNC_FIELD_DENYLIST</code></td><td>none</td><td><p>Comma-separated fields that <code>create_table_record</code> and <code>update_table_record</code> may not write, bare (<code>password</code>) or table-qualified (<code>sys_user.password</code>). Password fields are always on the list.</p></td></tr>
+		<tr><td><code>SNC_WRITE_SCOPE_PREFIX</code></td><td>none</td><td><p>Comma-separated table prefixes. When set, record creates, updates and deletes and <code>create_field</code> are only allowed on tables that start with one of them, for example <code>u_,x_acme_</code>.</p></td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-audit">Audit log, logging and the .env file</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_AUDIT_ENABLED</code></td><td><code>true</code></td><td><p><code>false</code> stops recording write calls.</p></td></tr>
+		<tr><td><code>SNC_AUDIT_LOG</code></td><td>see below</td><td><p>Path of the JSONL audit file. By default <code>~/.local/state/servicenow-mcp/audit/audit.jsonl</code> on macOS and Linux (<code>$XDG_STATE_HOME</code> if set) and <code>%LOCALAPPDATA%\servicenow-mcp\audit\audit.jsonl</code> on Windows.</p></td></tr>
+		<tr><td><code>LOG_LEVEL</code></td><td><code>info</code></td><td><p><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. Logs go to stderr, never stdout, so they cannot corrupt the stdio transport.</p></td></tr>
+		<tr><td><code>SNC_ENV_FILE</code></td><td>user config folder</td><td><p>Path of the <code>.env</code> file to read instead of the default one. <a href="#env-file">How the file is read</a></p></td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-companion">Companion and browser</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_COMPANION_PORT</code></td><td><code>47600</code></td><td><p>Port the companion listens on, on 127.0.0.1.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_URL</code></td><td>discovered</td><td><p>Full companion URL. It must be plain <code>http</code> on loopback (<code>127.0.0.1</code>, <code>localhost</code> or <code>[::1]</code>); anything else is refused. Normally the server finds the running companion through its <code>endpoint.json</code> file.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_TOKEN</code></td><td>from file</td><td><p>The server's secret for the companion, used to sign requests (it is never sent). By default it is read from <code>mcp.token</code> in the companion home. An override must be <code>snmcp_mcp_</code> followed by at least 32 characters, and the companion must see the same value.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_HOME</code></td><td>per OS</td><td><p>Where the companion keeps its files. <code>~/Library/Application Support/servicenow-mcp/</code> on macOS, <code>~/.local/share/servicenow-mcp/</code> on Linux (<code>$XDG_DATA_HOME</code> if set), <code>%LOCALAPPDATA%\servicenow-mcp\</code> on Windows.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_AUTOSTART</code></td><td><code>true</code></td><td><p><code>false</code> stops the server from starting the companion when it is not running.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_KEY</code></td><td>none</td><td><p>A base64-encoded 32-byte key for the session store. Takes priority over every other key source.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_PASSPHRASE</code></td><td>none</td><td><p>A passphrase the store key is derived from with scrypt. Used when <code>SNC_COMPANION_KEY</code> is not set.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_KEYCHAIN</code></td><td>on for macOS and Windows</td><td><p>Keep the store key in the OS keychain. Set <code>1</code> to opt in on Linux, <code>0</code> to use a key file instead.</p></td></tr>
+		<tr><td><code>SNC_BROWSER</code></td><td>system default</td><td><p>The browser to open sign-in pages in, for example when your default browser is not the one with the extension.</p></td></tr>
+	</tbody>
+</table></div>
+
+<h2 id="examples">Examples</h2>
+<h3>Look, don't touch</h3>
+<pre class="code" data-label=".env">
+SNC_WRITE_ENABLED=false
+SNC_TOOLSETS=table,security,debugging,instance
+</pre>
+<h3>Build in your own scope only</h3>
+<pre class="code" data-label=".env">
+SNC_WRITE_SCOPE_PREFIX=x_acme_
+SNC_TABLE_DENYLIST=sys_user,sys_user_role
+SNC_SCRIPTING_ENABLED=false
+</pre>
+<h3>Shared HTTP server behind a proxy</h3>
+<pre class="code" data-label=".env">
+SNC_MCP_TRANSPORT=http
+SNC_MCP_HTTP_HOST=0.0.0.0
+SNC_MCP_HTTP_PORT=3000
+# at least 32 characters, for example from: openssl rand -hex 32
+SNC_MCP_HTTP_AUTH_TOKEN=replace-with-a-long-random-token-of-32-chars-or-more
+</pre>

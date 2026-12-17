@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Format, versions and manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check formatting
+        run: npm run format:check
+      - name: Check versions are in sync
+        run: node scripts/sync-version.mjs --check
+      - name: Check distribution manifests
+        run: node scripts/validate-manifests.mjs
+      - name: Validate server.json and the mcpb manifest against their JSON schemas
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/schemas"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/schemas/server.schema.json" \
+            https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/schemas/mcpb.schema.json" \
+            https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json
+          for pair in "server.schema.json:server.json" "mcpb.schema.json:mcpb/manifest.json"; do
+            npx --yes --registry https://registry.npmjs.org -p ajv-cli@5 -p ajv-formats@3 \
+              ajv validate --spec=draft7 --strict=false -c ajv-formats \
+              -s "$RUNNER_TEMP/schemas/${pair%%:*}" -d "${pair#*:}"
+          done
+
+  test:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      # Windows runners check files out with CRLF by default; tests hash and compare fixtures
+      # byte for byte, so keep the repository's LF endings on every OS.
+      - name: Keep LF line endings
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Type-check and build
+        run: npm run build
+      - name: Tests (server and extension)
+        run: npm test
+
+  package:
+    name: Package artifacts
+    runs-on: ubuntu-latest
+    needs: [checks, test]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Pack the browser extension
+        run: node scripts/pack-extension.mjs
+      - name: Check the npm package contents
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --ignore-scripts --json > "$RUNNER_TEMP/pack.json"
+          node --input-type=module - "$RUNNER_TEMP/pack.json" <<'JS'
+          import { readFileSync } from 'node:fs'
+          const [{ files }] = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+          const paths = files.map((f) => f.path)
+          const required = ['dist/index.js', 'dist/auth/contracts/credential-store-v3.json', 'README.md', 'LICENSE', 'package.json']
+          const missing = required.filter((p) => !paths.includes(p))
+          const forbidden = paths.filter((p) =>
+            /\.test\.[cm]?[jt]s(\.map)?$/.test(p) || p.startsWith('src/') || p.startsWith('tests/') ||
+            p.startsWith('extension/') || /(^|\/)\.env$/.test(p) || /(^|\/)\.env\.(?!example$)/.test(p))
+          console.log(`${paths.length} files in the package`)
+          if (missing.length) console.error('Missing from the package:', missing)
+          if (forbidden.length) console.error('Must not be in the package:', forbidden)
+          if (missing.length || forbidden.length) process.exit(1)
+          JS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-zip
+          path: dist-artifacts/mcp-connector-*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Plain `docker build` on the runner's daemon: no buildkit image pull from Docker Hub,
+      # and the base image comes from Google's Docker Hub mirror to avoid anonymous rate limits.
+      - name: Build image
+        run: |
+          for attempt in 1 2 3; do
+            docker build --build-arg NODE_IMAGE=mirror.gcr.io/library/node:24-alpine -t servicenow-mcp:ci . && exit 0
+            echo "docker build failed (attempt $attempt); retrying in 20s"; sleep 20
+          done
+          exit 1
+      - name: Smoke test (stdio initialize)
+        run: |
+          # Keep stdin open briefly so the server can answer, then EOF lets it exit.
+          (printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}'; sleep 5) \
+            | timeout 60 docker run -i --rm -e SNC_AUDIT_ENABLED=false -e SNC_COMPANION_AUTOSTART=false servicenow-mcp:ci \
+            > "$RUNNER_TEMP/smoke.out" || true
+          cat "$RUNNER_TEMP/smoke.out"
+          grep -q '"serverInfo"' "$RUNNER_TEMP/smoke.out"

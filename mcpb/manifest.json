@@ -1,0 +1,75 @@
+{
+	"$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json",
+	"manifest_version": "0.3",
+	"name": "servicenow-mcp",
+	"display_name": "ServiceNow MCP (unofficial)",
+	"version": "1.0.0",
+	"description": "Work with ServiceNow instances: tables, ACLs, scripts, update sets, Service Portal and logs. Unofficial, not affiliated with ServiceNow.",
+	"long_description": "servicenow-mcp is an unofficial Model Context Protocol server for ServiceNow. It is not affiliated with or endorsed by ServiceNow. It exposes tools for tables and records, ACLs, attachments, applications, script includes, Service Portal, update sets, system logs and guarded background scripts. Set a default instance below, or leave it blank and sign in through the MCP Connector browser extension to work with many instances.",
+	"author": {
+		"name": "Prakhar Yadav",
+		"url": "https://github.com/yadav-prakhar"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/yadav-prakhar/servicenow-mcp"
+	},
+	"homepage": "https://yadav-prakhar.github.io/servicenow-mcp/",
+	"support": "https://github.com/yadav-prakhar/servicenow-mcp/issues",
+	"icon": "icon.png",
+	"server": {
+		"type": "node",
+		"entry_point": "dist/index.js",
+		"mcp_config": {
+			"command": "node",
+			"args": ["${__dirname}/dist/index.js"],
+			"env": {
+				"SNC_BASE_URL": "${user_config.instance_url}",
+				"SNC_USER": "${user_config.username}",
+				"SNC_PASS": "${user_config.password}",
+				"SNC_TOOLSETS": "${user_config.toolsets}"
+			}
+		}
+	},
+	"tools_generated": true,
+	"prompts_generated": true,
+	"keywords": ["servicenow", "mcp", "itsm", "low-code", "update-sets"],
+	"license": "Apache-2.0",
+	"compatibility": {
+		"platforms": ["darwin", "win32", "linux"],
+		"runtimes": {
+			"node": ">=24.2.0"
+		}
+	},
+	"user_config": {
+		"instance_url": {
+			"type": "string",
+			"title": "Default instance URL (optional)",
+			"description": "For example https://dev12345.service-now.com. With a username and password, calls without instanceUrl use them; without, they use the browser session the MCP Connector extension stored for it. Leave blank to name an instance in every request.",
+			"required": false,
+			"default": ""
+		},
+		"username": {
+			"type": "string",
+			"title": "Username (optional)",
+			"description": "ServiceNow user for basic authentication against the default instance. Leave blank when using the browser extension.",
+			"required": false,
+			"default": ""
+		},
+		"password": {
+			"type": "string",
+			"title": "Password (optional)",
+			"description": "Password for the username above.",
+			"sensitive": true,
+			"required": false,
+			"default": ""
+		},
+		"toolsets": {
+			"type": "string",
+			"title": "Toolsets",
+			"description": "Comma-separated toolsets to enable: all, dev, or names such as table,security,update_set,instance.",
+			"required": false,
+			"default": "all"
+		}
+	}
+}

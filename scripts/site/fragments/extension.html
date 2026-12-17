@@ -1,0 +1,118 @@
+<!-- description: Set up the MCP Connector for ServiceNow browser extension and the local companion: install, pairing, capturing sessions, consent, CLI commands, storage and encryption. -->
+<h1>Companion and extension</h1>
+<p class="intro">Two small pieces let ServiceNow MCP use the sessions you already have in Chrome, on as many instances as you like.</p>
+
+<h2 id="pieces">How the pieces fit</h2>
+<ul>
+	<li><strong>MCP Connector for ServiceNow</strong> is a Chrome extension. After you sign in to an instance, it reads that tab's session token and cookies and hands them to the companion. It has no content scripts. Apart from the companion on your machine, it only talks to the instance itself, to confirm the session it is about to hand over.</li>
+	<li><strong>The companion</strong> is a local process, started from the same <code>servicenow-mcp</code> command. It listens on <code>127.0.0.1:47600</code>, keeps sessions in an encrypted file, and is the only thing that writes to it.</li>
+	<li><strong>The server</strong> asks the companion for a session whenever a tool call names an <code>instanceUrl</code>. If there is none, or the instance rejects it, the server tells the companion it is about to sign in, opens the sign-in page, and waits up to three minutes for the extension to capture a new one.</li>
+</ul>
+<p>The server starts the companion when it needs it, so most people never start it by hand. The server and the extension sign every request to the companion and check a proof on every answer, so no token or session ever crosses the socket in the clear. <a href="security.html#companion">How the companion is protected</a></p>
+
+<h2 id="install">Install the extension</h2>
+<p>A Chrome Web Store listing is coming soon. Until then, load it unpacked:</p>
+<ol>
+	<li>Download the extension zip from the <a href="{{GH}}/releases/latest">latest release</a> and unzip it somewhere permanent. Chrome loads it from that folder every time.</li>
+	<li>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
+	<li>Click Load unpacked and select the unzipped folder.</li>
+	<li>Pin MCP Connector to the toolbar so you can see its badge.</li>
+</ol>
+<p>Chrome 120 or newer is required. Other Chromium browsers with Manifest V3 support, such as Edge and Brave, work the same way. Incognito windows are not supported: the extension ignores incognito tabs.</p>
+
+<h2 id="pair">Pair it with the companion</h2>
+<ol>
+	<li>In a terminal, run:
+<pre class="code" data-label="Terminal">
+npx -y @py-element/servicenow-mcp@latest companion pair
+</pre>
+	It starts the companion if needed and prints a code such as <code>47600-K7QF-M2XD-9WRT</code>: the companion's port, then 12 characters. The code works once and expires after 5 minutes. A mistyped code does not use it up; after 5 wrong tries the companion rate-limits further wrong ones, but the right code still pairs.</li>
+	<li>Click the extension icon, paste the code and click Pair. The terminal reports that pairing worked.</li>
+</ol>
+<!--PAIRTOOL-->
+<p>Pairing gives the extension its own secret, tied to the extension's identity. Up to 5 browsers or profiles can be paired at once; pairing a sixth replaces the one used longest ago. Uninstalling the extension leaves its pairing on the companion until it is replaced that way or removed. Remove one with <code>companion unpair --id &lt;id&gt;</code>, or all with <code>--all</code>; <code>companion status</code> lists them.</p>
+
+<h2 id="connect">Connect instances</h2>
+<ul>
+	<li><strong>Automatically.</strong> When a tool call needs an instance you have no session for, the server opens <code>https://&lt;instance&gt;/login.do?sysparm_url=/snmcp_capture</code>. Sign in as usual; the tab closes itself once the session is captured.</li>
+	<li><strong>Connect this tab.</strong> On any instance page where you are signed in, open the popup and click Connect this tab. The tab stays open.</li>
+	<li><strong>Add.</strong> Type an instance name (<code>acme</code>), host or URL into the field at the bottom of the popup and click Add. The extension asks for access to that site if it needs to, then opens the sign-in page.</li>
+	<li><strong>Refresh</strong> captures an instance again in a background tab. <strong>Remove</strong> deletes its stored session from the companion and can revoke the extension's access to that site.</li>
+</ul>
+<p>The extension can reach <code>*.service-now.com</code> from the start. For custom domains and local instances it asks for access one site at a time; an Allow access row appears in the popup when the server asked for a capture on such a site. A red <strong>!</strong> badge means a capture is waiting for you, a site needs access, or a capture failed; hover the icon or open the popup for details.</p>
+<p>Ask your assistant to run <code>list_instances</code> to see stored sessions, or <code>get_instance_info</code> to check that one still works.</p>
+
+<h2 id="consent">When the extension captures</h2>
+<p>Any web page can send a tab to the capture address, so reaching it is not enough. The extension reads a session only when one of these is true:</p>
+<ol>
+	<li>The server registered a capture request for that instance with the companion just before it opened the browser. A request is valid for 10 minutes, and a successful capture uses it up.</li>
+	<li>You asked for it in the popup: Add, Refresh, Connect this tab, or Connect on a request row.</li>
+	<li>The companion already holds a session for that instance and the tab is on the capture address, which is how a session you connected before gets refreshed.</li>
+</ol>
+<p>Otherwise nothing is read from the page. The popup shows a <strong>Connect &lt;instance&gt;?</strong> row and waits for your click. A site the extension has no access to is ignored unless the server asked for it, so no page can make the extension ask you for access to its own site. Only tabs the extension opened, or tabs that reached the capture address under case 1 or 2, are closed after a capture.</p>
+
+<h2 id="commands">Companion commands</h2>
+<p>Run these as <code>npx -y @py-element/servicenow-mcp@latest companion &lt;command&gt;</code>, or <code>servicenow-mcp companion &lt;command&gt;</code> if you installed the package globally.</p>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>start</code></td><td><p>Start the companion in the background. <code>--foreground</code> keeps it attached to the terminal; <code>--port</code> picks another port; <code>--allow-host</code> accepts an extra Host name.</p></td></tr>
+		<tr><td><code>stop</code>, <code>restart</code></td><td><p>Stop or restart the running companion. <code>restart</code> restarts the login service if that is what runs it.</p></td></tr>
+		<tr><td><code>status</code></td><td><p>Whether it runs, its port and version, the key source, stored instances and paired browsers. <code>--json</code> for scripts.</p></td></tr>
+		<tr><td><code>pair</code></td><td><p>Print a pairing code and wait for the extension. <code>--label</code> names the pairing.</p></td></tr>
+		<tr><td><code>unpair</code></td><td><p>Remove a pairing with <code>--id</code>, or all of them with <code>--all</code>.</p></td></tr>
+		<tr><td><code>list</code></td><td><p>Stored instances, with user name and capture time. Never prints secrets.</p></td></tr>
+		<tr><td><code>forget &lt;url&gt;</code></td><td><p>Delete the stored session for one instance. An MCP server that is already running reuses a session it read for up to a minute, so it can take that long to notice a <code>forget</code>, a <code>reset</code> or a removal in the extension.</p></td></tr>
+		<tr><td><code>install</code>, <code>uninstall</code></td><td><p>Start the companion at login, so the extension can capture sessions while no MCP client is running.</p></td></tr>
+		<tr><td><code>rotate-key</code></td><td><p>Re-encrypt the store with a new key. <code>--to keychain</code> or <code>--to file</code> also moves the key; it never moves on its own.</p></td></tr>
+		<tr><td><code>reset --yes</code></td><td><p>Delete every stored session and pairing. It also works with the companion stopped, for example when its key is unavailable. <code>mcp.token</code> and any set-aside <code>store.enc.bad-*</code> files are kept.</p></td></tr>
+	</tbody>
+</table></div>
+<p>Set <code>SNC_COMPANION_AUTOSTART=false</code> if you would rather the server never start the companion itself.</p>
+
+<h2 id="autostart">Start at login</h2>
+<p><code>companion install</code> registers a per-user service: a LaunchAgent on macOS, a systemd user unit on Linux, and on Windows an experimental launcher in your Startup folder (no administrator rights needed). <code>companion uninstall</code> removes it.</p>
+<p>The service runs the same copy of servicenow-mcp that ran <code>install</code>. From a global install (or a source checkout) it runs that installed script with a stable path to Node.js. From <code>npx</code>, or from a project's <code>node_modules</code>, it runs <code>npx @py-element/servicenow-mcp@latest</code>, so it follows new releases. Run <code>install</code> again to update the service definition.</p>
+
+<h2 id="storage">What is stored, and where</h2>
+<p>The companion home is <code>~/Library/Application Support/servicenow-mcp/</code> on macOS, <code>~/.local/share/servicenow-mcp/</code> on Linux and <code>%LOCALAPPDATA%\servicenow-mcp\</code> on Windows. Override it with <code>SNC_COMPANION_HOME</code>. The folder is readable only by you (<code>0700</code>; files <code>0600</code>), and the companion refuses to use a folder that someone else owns or can write to.</p>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">File</th><th scope="col">Contents</th></tr></thead>
+	<tbody>
+		<tr><td><code>store.enc</code></td><td><p>The encrypted store: one entry per instance with token, cookies, user name and capture time, and the paired browsers (for each, a key derived from its secret, never the secret itself).</p></td></tr>
+		<tr><td><code>store.key</code></td><td><p>The store key, only when it is kept in a file instead of the keychain.</p></td></tr>
+		<tr><td><code>mcp.token</code></td><td><p>The server's secret for signing requests to the companion. Created once and never overwritten.</p></td></tr>
+		<tr><td><code>endpoint.json</code></td><td><p>Port, process id and version of the running companion, so the server can find it.</p></td></tr>
+		<tr><td><code>companion.lock</code></td><td><p>Held while a companion runs, so two companions never share one home.</p></td></tr>
+		<tr><td><code>startup-error.json</code></td><td><p>Why the last start failed, if it did. <code>doctor</code> and the server show it.</p></td></tr>
+		<tr><td><code>store.enc.bad-&lt;time&gt;</code></td><td><p>A store that could not be read with the right key, set aside and never deleted.</p></td></tr>
+	</tbody>
+</table></div>
+<p>Companion logs go to <code>logs/companion.log</code> in the state folder (<code>~/.local/state/servicenow-mcp/</code> on macOS and Linux, <code>%LOCALAPPDATA%\servicenow-mcp\</code> on Windows), or under the home when <code>SNC_COMPANION_HOME</code> is set.</p>
+<p>The extension itself keeps only its pairing (port, pairing secret, pairing id) in Chrome's local extension storage. It never stores session tokens or cookies.</p>
+
+<h2 id="encryption">Encryption and keys</h2>
+<p>The whole store, instance host names and pairings included, is encrypted with AES-256-GCM, with a fresh nonce on every write. The key comes from the first source that is available:</p>
+<ol>
+	<li><code>SNC_COMPANION_KEY</code>, a base64-encoded 32-byte key.</li>
+	<li><code>SNC_COMPANION_PASSPHRASE</code>, stretched with scrypt.</li>
+	<li>The OS keychain: Keychain on macOS, Credential Manager on Windows. On Linux only when <code>SNC_COMPANION_KEYCHAIN=1</code>.</li>
+	<li>A key file, <code>store.key</code>, readable only by you.</li>
+</ol>
+<p>The store records which source and key it was written with. If that key cannot be produced, for example because the keychain entry is gone, <code>SNC_COMPANION_KEY</code> changed or the passphrase is wrong, the companion refuses to start, leaves the store untouched and says why. Fix the key source, or start over with <code>companion reset --yes</code>. The key never moves between sources by itself; use <code>companion rotate-key --to keychain</code> or <code>--to file</code>.</p>
+<p>Only when the right key fails to decrypt the store (the file is damaged) does the companion set it aside as <code>store.enc.bad-&lt;time&gt;</code>, start with an empty store and report it in <code>companion status</code> and <code>doctor</code>. You then sign in to your instances again.</p>
+
+<h2 id="permissions">Extension permissions</h2>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Permission</th><th scope="col">Why</th></tr></thead>
+	<tbody>
+		<tr><td><code>tabs</code></td><td><p>See when a tab reaches the capture address or finishes signing in, including on custom domains the extension has no site access to yet, and read the active tab's address for Connect this tab. Chrome shows this as "Read your browsing history". Addresses are checked in memory and never stored or sent anywhere, except the instance address of a capture you allow.</p></td></tr>
+		<tr><td><code>scripting</code></td><td><p>Read the session token (<code>g_ck</code>) from the instance page.</p></td></tr>
+		<tr><td><code>cookies</code></td><td><p>Read the instance's session cookies to hand to the companion.</p></td></tr>
+		<tr><td><code>storage</code></td><td><p>Keep the pairing and short-lived capture state.</p></td></tr>
+		<tr><td><code>http://127.0.0.1/*</code></td><td><p>Talk to the companion on your machine.</p></td></tr>
+		<tr><td><code>https://*.service-now.com/*</code></td><td><p>Capture from standard instances.</p></td></tr>
+		<tr><td>Optional <code>https://*/*</code>, <code>http://localhost/*</code></td><td><p>Requested one site at a time, only when you add an instance on a custom domain or a local development instance, or when the server asks for a capture there.</p></td></tr>
+	</tbody>
+</table></div>
+<p>The extension sends no analytics, telemetry or crash reports and loads no remote code. See its <a href="{{GH}}/blob/main/extension/PRIVACY.md">privacy policy</a>.</p>

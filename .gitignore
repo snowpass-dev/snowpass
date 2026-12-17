@@ -1,0 +1,64 @@
+# Node/npm
+node_modules/
+dist/
+target/
+coverage/
+.nyc_output/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+# Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor/IDE
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+*.code-workspace
+
+# Misc ignores
+brag-output/
+
+# Environment
+.env
+
+# Misc
+*.tgz
+*.log
+
+# TypeScript
+*.tsbuildinfo
+
+# Jest
+jest-coverage/
+
+# Build output
+build/
+
+# OS generated files
+Thumbs.db
+Desktop.ini
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# verification run evidence (skill: verify-change)
+.verify/
+graphify-out/
+.claude/settings.local.json
+__pycache__/
+scripts/site/tools.json
+dist-artifacts/

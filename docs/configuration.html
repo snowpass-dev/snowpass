@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Configuration | ServiceNow MCP</title>
+	<meta name="description" content="Every ServiceNow MCP environment variable: default instance and auth, toolsets, transports, write guardrails, audit log and companion settings.">
+	<link rel="canonical" href="https://yadav-prakhar.github.io/servicenow-mcp/configuration.html">
+	<meta name="theme-color" content="#f7f6fc" media="(prefers-color-scheme: light)">
+	<meta name="theme-color" content="#14122a" media="(prefers-color-scheme: dark)">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="ServiceNow MCP">
+	<meta property="og:title" content="Configuration | ServiceNow MCP">
+	<meta property="og:description" content="Every ServiceNow MCP environment variable: default instance and auth, toolsets, transports, write guardrails, audit log and companion settings.">
+	<meta property="og:url" content="https://yadav-prakhar.github.io/servicenow-mcp/configuration.html">
+	<meta property="og:image" content="https://yadav-prakhar.github.io/servicenow-mcp/assets/img/social-preview.jpg">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="ServiceNow MCP">
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:image" content="https://yadav-prakhar.github.io/servicenow-mcp/assets/img/social-preview.jpg">
+	<link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
+	<link rel="icon" href="assets/img/favicon-64.png" type="image/png" sizes="64x64">
+	<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+	<link rel="preload" href="assets/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="stylesheet" href="assets/css/site.css">
+	<script>try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+	<script src="assets/js/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+	<div class="wrap">
+		<a class="brand" href="./"><img src="assets/img/logo.svg" alt="" width="28" height="25">ServiceNow MCP</a>
+		<nav class="site-nav" id="site-nav" aria-label="Main"><ul><li><a href="install.html">Install</a></li><li><a href="configuration.html" aria-current="page">Configure</a></li><li><a href="tools.html">Tools</a></li><li><a href="extension.html">Extension</a></li><li><a href="security.html">Security</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul></nav>
+		<div class="header-tools">
+			<a class="icon-btn" href="https://github.com/yadav-prakhar/servicenow-mcp" aria-label="ServiceNow MCP on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
+			<button type="button" class="icon-btn theme-toggle" aria-label="Switch theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg></button>
+			<button type="button" class="icon-btn nav-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+		</div>
+	</div>
+</header>
+<div class="wrap docs">
+	<aside class="docs-side" aria-label="Documentation">
+		<h2>Documentation</h2>
+		<ul><li><a href="install.html">Installation</a></li><li><a href="configuration.html" aria-current="page">Configuration</a></li><li><a href="tools.html">Tools reference</a></li><li><a href="extension.html">Companion and extension</a></li><li><a href="security.html">Security</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ul>
+		<div class="toc-block"><h2>On this page</h2><ul class="toc"><li><a href="#env-file">The .env file</a></li><li><a href="#default-instance">Default instance</a></li><li><a href="#reference">Reference</a></li><li><a href="#examples">Examples</a></li></ul></div>
+	</aside>
+	<main id="main" class="prose">
+<!-- description: Every ServiceNow MCP environment variable: default instance and auth, toolsets, transports, write guardrails, audit log and companion settings. -->
+<h1>Configuration</h1>
+<p class="intro">ServiceNow MCP is configured with environment variables. Set them in your client's MCP config (its <code>env</code> block), in your shell, or in a <code>.env</code> file in your user config folder.</p>
+
+<div class="callout"><p>You do not need any variables to start: with the browser extension, every call that names an <code>instanceUrl</code> works without configuration. There are no built-in instances or credentials.</p></div>
+
+<h2 id="env-file">The .env file</h2>
+<p>The server reads one <code>.env</code> file, if it exists:</p>
+<ul>
+	<li><code>~/.config/servicenow-mcp/.env</code> on macOS and Linux (<code>$XDG_CONFIG_HOME/servicenow-mcp/.env</code> if <code>XDG_CONFIG_HOME</code> is set);</li>
+	<li><code>%APPDATA%\servicenow-mcp\.env</code> on Windows;</li>
+	<li>or the file named by <code>SNC_ENV_FILE</code>.</li>
+</ul>
+<p>A <code>.env</code> in the current working directory is never read. MCP clients start the server inside whatever project you have open, and that project's files should not be able to point the server at another instance or turn guardrails back on. Only <code>SNC_*</code> and <code>LOG_LEVEL</code> lines are applied, a variable already set in the environment always wins, and empty values count as unset.</p>
+
+<h2 id="default-instance">Default instance</h2>
+<p>Calls without <code>instanceUrl</code> go to one default instance, <code>SNC_BASE_URL</code>. Give it credentials with one of the auth types below. If you set <code>SNC_BASE_URL</code> without any credentials, calls without <code>instanceUrl</code> use the browser session the extension stored for that instance, as if each call had named it. Setting only one of the two credential variables is a startup error.</p>
+<h3>Basic</h3>
+<figure class="code"><figcaption><span>.env</span><button type="button" class="copy">Copy</button></figcaption><pre><code>SNC_BASE_URL=https://acme.service-now.com
+SNC_AUTH_TYPE=basic
+SNC_USER=your.user
+SNC_PASS=your-password</code></pre></figure>
+<h3>OAuth 2.0</h3>
+<p>Create an OAuth API endpoint for external clients on the instance (System OAuth, Application Registry) and use its client ID and secret. The server gets tokens from the instance's <code>/oauth_token.do</code> endpoint, with the password grant when <code>SNC_USER</code> and <code>SNC_PASS</code> are set and the client credentials grant otherwise.</p>
+<figure class="code"><figcaption><span>.env</span><button type="button" class="copy">Copy</button></figcaption><pre><code>SNC_BASE_URL=https://acme.service-now.com
+SNC_AUTH_TYPE=oauth
+SNC_CLIENT_ID=your-client-id
+SNC_CLIENT_SECRET=your-client-secret
+SNC_USER=your.user
+SNC_PASS=your-password</code></pre></figure>
+<h3>Token</h3>
+<p><code>SNC_AUTH_TYPE=token</code> uses <code>SNC_USER</code> and <code>SNC_PASS</code> to obtain a token, or an existing one from <code>SNC_ACCESS_TOKEN</code>.</p>
+
+<h2 id="reference">Reference</h2>
+<h3 id="ref-instance">Default instance and auth</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_BASE_URL</code></td><td>none</td><td><p>The default instance, used when a call has no <code>instanceUrl</code>. Without credentials, its browser session is used.</p></td></tr>
+		<tr><td><code>SNC_AUTH_TYPE</code></td><td><code>basic</code></td><td><p><code>basic</code>, <code>token</code> or <code>oauth</code>.</p></td></tr>
+		<tr><td><code>SNC_USER</code></td><td>none</td><td><p>User name for basic and token auth, and for the OAuth password grant. Set it together with <code>SNC_PASS</code>, or leave both unset.</p></td></tr>
+		<tr><td><code>SNC_PASS</code></td><td>none</td><td><p>Password for that user.</p></td></tr>
+		<tr><td><code>SNC_CLIENT_ID</code></td><td>none</td><td><p>OAuth client ID. Required when <code>SNC_AUTH_TYPE=oauth</code>.</p></td></tr>
+		<tr><td><code>SNC_CLIENT_SECRET</code></td><td>none</td><td><p>OAuth client secret. Required when <code>SNC_AUTH_TYPE=oauth</code>.</p></td></tr>
+		<tr><td><code>SNC_ACCESS_TOKEN</code></td><td>none</td><td><p>An existing access token for token or OAuth auth. Usually managed for you.</p></td></tr>
+		<tr><td><code>SNC_REFRESH_TOKEN</code></td><td>none</td><td><p>An existing OAuth refresh token. Usually managed for you.</p></td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-toolsets">Toolsets</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_TOOLSETS</code></td><td>all toolsets</td><td>
+			<p>Comma-separated toolsets to enable: <code>table</code>, <code>security</code>, <code>attachment</code>, <code>application</code>, <code>script_include</code>, <code>instance</code>, <code>service_portal</code>, <code>scripting</code>, <code>debugging</code>, <code>update_set</code>.</p>
+			<p>Shortcuts: <code>all</code>, <code>default</code> (every default-enabled toolset, currently all of them) and <code>dev</code> (table, security, attachment, application, script_include, service_portal). They combine: <code>dev,instance</code>. Unknown names are skipped with a warning.</p>
+		</td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-transport">Transport</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_MCP_TRANSPORT</code></td><td><code>stdio</code></td><td><p><code>stdio</code> for clients that start the server themselves, <code>http</code> for Streamable HTTP. Same as <code>--transport</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_HOST</code></td><td><code>127.0.0.1</code></td><td><p>Interface to bind. Anything other than loopback requires <code>SNC_MCP_HTTP_AUTH_TOKEN</code>. Same as <code>--host</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_PORT</code></td><td><code>3000</code></td><td><p>Port to bind. <code>0</code> picks a free port (the <code>--port</code> flag accepts 1 to 65535 only). Same as <code>--port</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_PATH</code></td><td><code>/mcp</code></td><td><p>Path of the MCP endpoint. <code>/healthz</code> is reserved for the liveness probe. Same as <code>--path</code>.</p></td></tr>
+		<tr><td><code>SNC_MCP_HTTP_AUTH_TOKEN</code></td><td>generated on loopback</td><td><p>Bearer token every HTTP request must carry, <code>/healthz</code> included. At least 32 printable characters. When unset on a loopback host, the server creates a random token once in <code>http.token</code> in the state folder (<code>~/.local/state/servicenow-mcp/</code> on macOS and Linux, <code>%LOCALAPPDATA%\servicenow-mcp\</code> on Windows), readable only by you, and prints the file's path (never the token) to stderr. A non-loopback host requires this variable.</p></td></tr>
+	</tbody>
+</table></div>
+<p>The HTTP server accepts request bodies up to 4 MiB and keeps at most 100 sessions, each closed after 30 minutes idle.</p>
+
+<h3 id="ref-guardrails">Write guardrails</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_WRITE_ENABLED</code></td><td><code>true</code></td><td><p><code>false</code> hides every tool that changes data and refuses it if called.</p></td></tr>
+		<tr><td><code>SNC_SCRIPTING_ENABLED</code></td><td><code>true</code></td><td><p><code>false</code> hides and refuses <code>execute_background_script</code> and <code>create_script_include</code>.</p></td></tr>
+		<tr><td><code>SNC_TABLE_DENYLIST</code></td><td>none</td><td><p>Comma-separated tables that the table-aware write tools may not write to, for example <code>sys_user,sys_script</code>. <a href="security.html#guardrail-reach">Which tools it covers</a></p></td></tr>
+		<tr><td><code>SNC_FIELD_DENYLIST</code></td><td>none</td><td><p>Comma-separated fields that <code>create_table_record</code> and <code>update_table_record</code> may not write, bare (<code>password</code>) or table-qualified (<code>sys_user.password</code>). Password fields are always on the list.</p></td></tr>
+		<tr><td><code>SNC_WRITE_SCOPE_PREFIX</code></td><td>none</td><td><p>Comma-separated table prefixes. When set, record creates, updates and deletes and <code>create_field</code> are only allowed on tables that start with one of them, for example <code>u_,x_acme_</code>.</p></td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-audit">Audit log, logging and the .env file</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_AUDIT_ENABLED</code></td><td><code>true</code></td><td><p><code>false</code> stops recording write calls.</p></td></tr>
+		<tr><td><code>SNC_AUDIT_LOG</code></td><td>see below</td><td><p>Path of the JSONL audit file. By default <code>~/.local/state/servicenow-mcp/audit/audit.jsonl</code> on macOS and Linux (<code>$XDG_STATE_HOME</code> if set) and <code>%LOCALAPPDATA%\servicenow-mcp\audit\audit.jsonl</code> on Windows.</p></td></tr>
+		<tr><td><code>LOG_LEVEL</code></td><td><code>info</code></td><td><p><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. Logs go to stderr, never stdout, so they cannot corrupt the stdio transport.</p></td></tr>
+		<tr><td><code>SNC_ENV_FILE</code></td><td>user config folder</td><td><p>Path of the <code>.env</code> file to read instead of the default one. <a href="#env-file">How the file is read</a></p></td></tr>
+	</tbody>
+</table></div>
+
+<h3 id="ref-companion">Companion and browser</h3>
+<div class="table-scroll"><table class="ref">
+	<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>SNC_COMPANION_PORT</code></td><td><code>47600</code></td><td><p>Port the companion listens on, on 127.0.0.1.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_URL</code></td><td>discovered</td><td><p>Full companion URL. It must be plain <code>http</code> on loopback (<code>127.0.0.1</code>, <code>localhost</code> or <code>[::1]</code>); anything else is refused. Normally the server finds the running companion through its <code>endpoint.json</code> file.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_TOKEN</code></td><td>from file</td><td><p>The server's secret for the companion, used to sign requests (it is never sent). By default it is read from <code>mcp.token</code> in the companion home. An override must be <code>snmcp_mcp_</code> followed by at least 32 characters, and the companion must see the same value.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_HOME</code></td><td>per OS</td><td><p>Where the companion keeps its files. <code>~/Library/Application Support/servicenow-mcp/</code> on macOS, <code>~/.local/share/servicenow-mcp/</code> on Linux (<code>$XDG_DATA_HOME</code> if set), <code>%LOCALAPPDATA%\servicenow-mcp\</code> on Windows.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_AUTOSTART</code></td><td><code>true</code></td><td><p><code>false</code> stops the server from starting the companion when it is not running.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_KEY</code></td><td>none</td><td><p>A base64-encoded 32-byte key for the session store. Takes priority over every other key source.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_PASSPHRASE</code></td><td>none</td><td><p>A passphrase the store key is derived from with scrypt. Used when <code>SNC_COMPANION_KEY</code> is not set.</p></td></tr>
+		<tr><td><code>SNC_COMPANION_KEYCHAIN</code></td><td>on for macOS and Windows</td><td><p>Keep the store key in the OS keychain. Set <code>1</code> to opt in on Linux, <code>0</code> to use a key file instead.</p></td></tr>
+		<tr><td><code>SNC_BROWSER</code></td><td>system default</td><td><p>The browser to open sign-in pages in, for example when your default browser is not the one with the extension.</p></td></tr>
+	</tbody>
+</table></div>
+
+<h2 id="examples">Examples</h2>
+<h3>Look, don't touch</h3>
+<figure class="code"><figcaption><span>.env</span><button type="button" class="copy">Copy</button></figcaption><pre><code>SNC_WRITE_ENABLED=false
+SNC_TOOLSETS=table,security,debugging,instance</code></pre></figure>
+<h3>Build in your own scope only</h3>
+<figure class="code"><figcaption><span>.env</span><button type="button" class="copy">Copy</button></figcaption><pre><code>SNC_WRITE_SCOPE_PREFIX=x_acme_
+SNC_TABLE_DENYLIST=sys_user,sys_user_role
+SNC_SCRIPTING_ENABLED=false</code></pre></figure>
+<h3>Shared HTTP server behind a proxy</h3>
+<figure class="code"><figcaption><span>.env</span><button type="button" class="copy">Copy</button></figcaption><pre><code>SNC_MCP_TRANSPORT=http
+SNC_MCP_HTTP_HOST=0.0.0.0
+SNC_MCP_HTTP_PORT=3000
+# at least 32 characters, for example from: openssl rand -hex 32
+SNC_MCP_HTTP_AUTH_TOKEN=replace-with-a-long-random-token-of-32-chars-or-more</code></pre></figure>
+
+		<nav class="pager" aria-label="Pages"><a class="prev" href="install.html"><small>Previous</small>Installation</a><a class="next" href="tools.html"><small>Next</small>Tools reference</a></nav>
+	</main>
+</div>
+<footer class="site-footer">
+	<div class="wrap">
+		<div>
+			<p class="disclaimer"><strong>Unofficial.</strong> ServiceNow MCP is an independent open-source project. It is not affiliated with or endorsed by ServiceNow, Inc. ServiceNow is a trademark of ServiceNow, Inc.</p>
+			<p>Version 1.0.0. Apache-2.0 licensed. Built by Prakhar Yadav and contributors.</p>
+		</div>
+		<ul>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp">GitHub</a></li>
+			<li><a href="https://www.npmjs.com/package/@py-element/servicenow-mcp">npm</a></li>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp/releases">Releases</a></li>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp/issues">Issues</a></li>
+			<li><a href="https://github.com/yadav-prakhar/servicenow-mcp/blob/main/LICENSE">License</a></li>
+		</ul>
+	</div>
+</footer>
+<div class="visually-hidden" role="status" aria-live="polite" id="copy-status"></div>
+</body>
+</html>

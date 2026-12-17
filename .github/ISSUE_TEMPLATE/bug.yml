@@ -1,0 +1,81 @@
+name: Bug report
+description: Something in servicenow-mcp, the companion or the MCP Connector extension does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not paste passwords, tokens, session cookies, instance data or full instance URLs you consider private.** For security issues, use [private vulnerability reporting](https://github.com/yadav-prakhar/servicenow-mcp/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Call `get_table_data` with ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - MCP server (tools)
+        - Companion / pairing
+        - MCP Connector browser extension
+        - Claude Code plugin
+        - Claude Desktop bundle (.mcpb)
+        - Docker image
+        - Docs
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: servicenow-mcp version
+      description: Output of `npx -y @py-element/servicenow-mcp@latest --version`, or the image/extension version.
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client and version
+      placeholder: Claude Code 2.x, Claude Desktop, Cursor, VS Code ...
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Windows, Linux, Other]
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      placeholder: "24.2.0"
+  - type: dropdown
+    id: auth
+    attributes:
+      label: Authentication
+      options:
+        - Browser extension + companion
+        - Basic
+        - OAuth
+        - Token
+        - Not sure
+  - type: input
+    id: release
+    attributes:
+      label: ServiceNow release family
+      placeholder: Zurich, Yokohama ...
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`servicenow-mcp doctor` output and logs"
+      description: Remove anything private before pasting.
+      render: text
