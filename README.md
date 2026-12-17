@@ -32,18 +32,12 @@ follow this playbook.
 
 ### Install (one prompt, no questions needed)
 
-```bash
-git clone <this-repo> snowpass
-cd snowpass
-npm install && npm run build
-```
-
-Then register the server with the user's MCP client. No environment variables are
-required.
+Register the server with the user's MCP client. No build step, no environment
+variables.
 
 ```bash
 # Claude Code
-claude mcp add snowpass -- node /absolute/path/to/snowpass/dist/index.js
+claude mcp add snowpass -- npx -y snowpass-mcp
 ```
 
 ```jsonc
@@ -51,15 +45,20 @@ claude mcp add snowpass -- node /absolute/path/to/snowpass/dist/index.js
 {
 	"mcpServers": {
 		"snowpass": {
-			"command": "node",
-			"args": ["/absolute/path/to/snowpass/dist/index.js"]
+			"command": "npx",
+			"args": ["-y", "snowpass-mcp"]
 		}
 	}
 }
 ```
 
-Requirements: Node 20+, and a desktop browser (Chrome or Edge preferred; any
-Chromium works via `SNOWPASS_BROWSER_PATH`, or `npx playwright-core install chromium`).
+To run from source instead (for development), clone this repo, `npm install &&
+npm run build`, and point the client at `node /absolute/path/to/snowpass/dist/index.js`.
+
+Requirements: Node 20+ (24+ recommended — it is what the package declares, and npm
+prints a harmless engines warning on older versions), and a desktop browser (Chrome or
+Edge preferred; any Chromium works via `SNOWPASS_BROWSER_PATH`, or
+`npx playwright-core install chromium`).
 
 ### First use — what you (the agent) should expect
 
