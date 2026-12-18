@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Building on ServiceNow — Snowpass guides</title>
+<meta name="description" content="Design choices for apps, jobs and integrations that cause trouble later: per-run state in sys_properties, incidents for internal failures, column names that shadow GlideRecord methods." />
+<meta property="og:title" content="Building on ServiceNow — Snowpass guides" />
+<meta property="og:description" content="Design choices for apps, jobs and integrations that cause trouble later: per-run state in sys_properties, incidents for internal failures, column names that shadow GlideRecord methods." />
+<meta property="og:image" content="https://snowpass-dev.github.io/snowpass/assets/social-cover.png" />
+<link rel="icon" href="../assets/logo.svg" />
+<style>
+:root { --ink:#1c2430; --muted:#5b6878; --accent:#1d4e89; --ice:#7ce0f9; --bg:#fbfcfe; --card:#f1f5fa; --border:#dde5ee; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16.5px/1.65 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
+.page { max-width:860px; margin:0 auto; padding:34px 26px 110px; }
+nav { display:flex; align-items:center; gap:18px; margin-bottom:38px; flex-wrap:wrap; }
+nav img { width:40px; }
+nav .name { font-weight:700; font-size:19px; margin-right:auto; }
+nav a { color:var(--accent); text-decoration:none; font-size:15px; }
+nav a.current { font-weight:700; }
+h1 { font-size:34px; letter-spacing:-.02em; margin:0 0 6px; }
+h2 { font-size:24px; margin:44px 0 10px; letter-spacing:-.01em; }
+h3 { font-size:18px; margin:26px 0 8px; }
+p,li { color:#2a3443; }
+.lead { font-size:19px; color:var(--muted); margin-top:0; }
+code { font:14px/1.5 ui-monospace,"SF Mono",Menlo,monospace; background:var(--card); border:1px solid var(--border); border-radius:5px; padding:1px 6px; }
+pre { background:#0b2545; color:#dceafc; border-radius:10px; padding:16px 18px; overflow-x:auto; font:13.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace; }
+pre code { background:none; border:none; color:inherit; padding:0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; font-size:15px; }
+th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.05em; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 20px; margin:14px 0; }
+.pill { display:inline-block; background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 12px; font-size:13.5px; color:var(--muted); margin:2px 6px 2px 0; }
+.muted { color:var(--muted); }
+footer { margin-top:70px; padding-top:18px; border-top:1px solid var(--border); font-size:13.5px; color:var(--muted); }
+a { color:var(--accent); }
+.toolset h3 { margin-bottom:4px; }
+.tool { margin:10px 0 14px; }
+.tool code { font-weight:600; }
+.tool p { margin:4px 0 0; font-size:14.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="page">
+	<nav>
+		<img src="../assets/logo.svg" alt="" />
+		<span class="name">Snowpass</span>
+		<a href="../index.html">Install</a>
+		<a href="../tools.html">Tools</a>
+		<a href="../index.html#guides" class="current">Guides</a>
+		<a href="https://github.com/snowpass-dev/snowpass">GitHub</a>
+		<a href="https://www.npmjs.com/package/snowpass-mcp">npm</a>
+	</nav>
+
+<p class="muted">Served to agents as the MCP resource <code>guide://snowpass/building-on-servicenow</code>.</p>
+<h2>Building on ServiceNow: design choices that come back to hurt</h2>
+<p>Advice for agents designing apps, jobs and integrations. Each item is a choice that looks fine on day one and costs you later.</p>
+<h3>Don't keep frequently changing state in sys_properties</h3>
+<p><code>gs.setProperty()</code> flushes cached data on every node of the instance each time it writes. That's fine for a flag a person flips a few times a day. It becomes a problem when a scheduled job writes a lock, heartbeat or cursor every minute, and the whole instance slows down.</p>
+<ul>
+<li>For state written on every run, use a small table of your own that extends nothing and has auditing off.</li>
+<li>Avoid tables that extend <code>sys_metadata</code> (application files) for this. Every write there creates update-set and audit churn.</li>
+<li>The line between the two is how often it's written, not what the data means.</li>
+</ul>
+<h3>Don't log your app's own failures as incidents</h3>
+<p>Every incident insert runs every business rule, SLA, notification and metric on the incident table. On a typical instance that is over a hundred rules per record. An internal job failing isn't a service outage either.</p>
+<ul>
+<li>Record internal failures in your app's own table, linked to the work they block.</li>
+<li>Create incidents only when a person outside your app has to act, and let the instance owner turn that off.</li>
+<li>Before choosing, count what an insert would trigger: active business rules on <code>incident</code> <strong>and</strong> on <code>task</code>, which incident inherits (<code>sys_script</code>, <code>collection=incident^active=true</code>, then <code>collection=task^active=true</code>), plus notifications (<code>sysevent_email_action</code>) and SLA definitions (<code>contract_sla</code>). On one demo instance that came to 114 business rules, 34 notifications and 16 SLAs.</li>
+</ul>
+<h3>Don't name columns after GlideRecord methods</h3>
+<p>A column named <code>operation</code>, <code>update</code>, <code>insert</code>, <code>getValue</code> and so on hides the GlideRecord method with the same name. <code>current.operation()</code> in a business rule then breaks, and nothing in the error points at the column.</p>
+<h3>Shared properties in parallel tests</h3>
+<p>If tests flip an instance-wide property (a kill switch or feature flag), set it back to its known safe value when they finish. Don't restore a value captured at the start: when tests run in parallel, that captured value may be another test's temporary setting.</p>
+<h3>Check before you trust a write</h3>
+<p>ServiceNow often reports success for writes it ignored. See the <code>guide://snowpass/server-scripts</code> resource for server code. Snowpass's own write tools already compare what was stored with what was sent.</p>
+
+	<footer>
+		Apache-2.0. Snowpass is a fork of <a href="https://github.com/yadav-prakhar/servicenow-mcp">servicenow-mcp</a>
+		by Prakhar Yadav, maintained by <a href="https://github.com/bry1026">Bryan Marin</a>.
+		It is an independent project, not affiliated with or endorsed by ServiceNow, Inc.
+		"ServiceNow" is a trademark of ServiceNow, Inc., used here only to describe what the
+		server connects to.
+	</footer>
+</div>
+</body>
+</html>

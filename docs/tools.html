@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Snowpass tools — 59 tools in 10 toolsets</title>
+<meta name="description" content="Every Snowpass tool, grouped by toolset, with what it does." />
+<meta property="og:title" content="Snowpass tools — 59 tools in 10 toolsets" />
+<meta property="og:description" content="Every Snowpass tool, grouped by toolset, with what it does." />
+<meta property="og:image" content="https://snowpass-dev.github.io/snowpass/assets/social-cover.png" />
+<link rel="icon" href="./assets/logo.svg" />
+<style>
+:root { --ink:#1c2430; --muted:#5b6878; --accent:#1d4e89; --ice:#7ce0f9; --bg:#fbfcfe; --card:#f1f5fa; --border:#dde5ee; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16.5px/1.65 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
+.page { max-width:860px; margin:0 auto; padding:34px 26px 110px; }
+nav { display:flex; align-items:center; gap:18px; margin-bottom:38px; flex-wrap:wrap; }
+nav img { width:40px; }
+nav .name { font-weight:700; font-size:19px; margin-right:auto; }
+nav a { color:var(--accent); text-decoration:none; font-size:15px; }
+nav a.current { font-weight:700; }
+h1 { font-size:34px; letter-spacing:-.02em; margin:0 0 6px; }
+h2 { font-size:24px; margin:44px 0 10px; letter-spacing:-.01em; }
+h3 { font-size:18px; margin:26px 0 8px; }
+p,li { color:#2a3443; }
+.lead { font-size:19px; color:var(--muted); margin-top:0; }
+code { font:14px/1.5 ui-monospace,"SF Mono",Menlo,monospace; background:var(--card); border:1px solid var(--border); border-radius:5px; padding:1px 6px; }
+pre { background:#0b2545; color:#dceafc; border-radius:10px; padding:16px 18px; overflow-x:auto; font:13.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace; }
+pre code { background:none; border:none; color:inherit; padding:0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; font-size:15px; }
+th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.05em; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 20px; margin:14px 0; }
+.pill { display:inline-block; background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 12px; font-size:13.5px; color:var(--muted); margin:2px 6px 2px 0; }
+.muted { color:var(--muted); }
+footer { margin-top:70px; padding-top:18px; border-top:1px solid var(--border); font-size:13.5px; color:var(--muted); }
+a { color:var(--accent); }
+.toolset h3 { margin-bottom:4px; }
+.tool { margin:10px 0 14px; }
+.tool code { font-weight:600; }
+.tool p { margin:4px 0 0; font-size:14.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="page">
+	<nav>
+		<img src="./assets/logo.svg" alt="" />
+		<span class="name">Snowpass</span>
+		<a href="./index.html">Install</a>
+		<a href="./tools.html" class="current">Tools</a>
+		<a href="./index.html#guides">Guides</a>
+		<a href="https://github.com/snowpass-dev/snowpass">GitHub</a>
+		<a href="https://www.npmjs.com/package/snowpass-mcp">npm</a>
+	</nav>
+
+	<h1>Tools</h1>
+	<p class="lead">59 tools in 10 toolsets. All are enabled by default;
+	filter with <code>SNOWPASS_TOOLSETS</code>. Each description below is the first sentence the
+	agent sees.</p>
+<section class="toolset"><h3><code>table</code> <span class="muted">(14)</span></h3>
+<div class="tool"><code>get_table_metadata</code><p>Retrieve comprehensive metadata about a ServiceNow table from table definition, including field names, data types and other structural details.</p></div>
+<div class="tool"><code>get_table_structure_from_data</code><p>Analyze and infer the structure of a ServiceNow table by examining its records</p></div>
+<div class="tool"><code>get_table_fields</code><p>Get detailed field information for a ServiceNow table</p></div>
+<div class="tool"><code>get_table_data</code><p>Get records from any table on any ServiceNow instance, with deterministic pagination and ordering: `offset`/`limit` (default 20, max 100) plus `order_by` + `order_dir`, and response `meta` (`returned`, `offset`, `limit`, `hasMore`, `nextOffset`) telling you how to fetch the next page.</p></div>
+<div class="tool"><code>get_table_record</code><p>Fetch a single record from any table on any ServiceNow instance, by sys_id or by name field.</p></div>
+<div class="tool"><code>get_table_record_count</code><p>Get the total number of records in a ServiceNow table</p></div>
+<div class="tool"><code>create_table_record</code><p>Create a new record in a ServiceNow table with validation for mandatory fields.</p></div>
+<div class="tool"><code>update_table_record</code><p>Update an existing record in a ServiceNow table.</p></div>
+<div class="tool"><code>create_table</code><p>Create a ServiceNow table by writing directly to sys_db_object.</p></div>
+<div class="tool"><code>create_field</code><p>Create a field on a ServiceNow table by writing directly to sys_dictionary.</p></div>
+<div class="tool"><code>get_mandatory_fields</code><p>List the fields a table requires, for planning a create or update payload.</p></div>
+<div class="tool"><code>validate_query</code><p>Check an encoded query for the mistakes that silently return nothing or the wrong rows: SQL-style " AND "/" OR " instead of "^"/"^OR", SQL "ORDER BY" instead of "ORDERBY"/"ORDERBYDESC", a leading or trailing "^", unbalanced parentheses inside a javascript: clause, and whitespace around "^" separators.</p></div>
+<div class="tool"><code>delete_table_record</code><p>Delete a record from a ServiceNow table.</p></div>
+<div class="tool"><code>delete_table_records</code><p>Delete multiple records from a ServiceNow table</p></div></section>
+<section class="toolset"><h3><code>security</code> <span class="muted">(3)</span></h3>
+<div class="tool"><code>get_table_acls</code><p>Get Access Control List (ACL) information for a ServiceNow table</p></div>
+<div class="tool"><code>get_security_info</code><p>Get comprehensive security information for a ServiceNow table</p></div>
+<div class="tool"><code>create_table_acl</code><p>Create an Access Control List (ACL) entry for a ServiceNow table</p></div></section>
+<section class="toolset"><h3><code>attachment</code> <span class="muted">(3)</span></h3>
+<div class="tool"><code>upload_attachment</code><p>Upload a file attachment to a ServiceNow record</p></div>
+<div class="tool"><code>batch_upload_attachments</code><p>Upload multiple file attachments to a ServiceNow record in a single operation</p></div>
+<div class="tool"><code>get_attachment_metadata</code><p>Retrieve metadata of attachments from ServiceNow for verification or display purposes</p></div></section>
+<section class="toolset"><h3><code>application</code> <span class="muted">(3)</span></h3>
+<div class="tool"><code>create_application</code><p>Create a scaffolded application using the ServiceNow Template API</p></div>
+<div class="tool"><code>get_template_status</code><p>Check the status of app creation template execution in ServiceNow</p></div>
+<div class="tool"><code>app_creator_table_operations</code><p>Scaffolds tables, columns, ACLs, and menu modules for a ServiceNow application via the App Creator Template API.</p></div></section>
+<section class="toolset"><h3><code>script_include</code> <span class="muted">(1)</span></h3>
+<div class="tool"><code>create_script_include</code><p>Create a new script include in ServiceNow</p></div></section>
+<section class="toolset"><h3><code>instance</code> <span class="muted">(8)</span></h3>
+<div class="tool"><code>list_instances</code><p>List the ServiceNow connections Snowpass has in its local credential store.</p></div>
+<div class="tool"><code>get_instance_info</code><p>Live connection check plus instance identity in ONE round-trip — the tool to use when asked whether Snowpass is still connected to an instance (list_instances only shows stored history).</p></div>
+<div class="tool"><code>reauthenticate_instance</code><p>Re-authenticates Snowpass to ONE named ServiceNow instance on demand — use it when the user asks to reauthenticate, reconnect, log in again, switch accounts, or refresh credentials for a specific instance, or after a credential_tombstone / credential_rejected error.</p></div>
+<div class="tool"><code>get_me</code><p>Get the currently logged-in user's name, sys_id, and profile from ANY authenticated ServiceNow instance.</p></div>
+<div class="tool"><code>get_user</code><p>Search for users by name on ANY authenticated ServiceNow instance.</p></div>
+<div class="tool"><code>search_instance_apps</code><p>Search BOTH instance extension tables — `v_plugin` (plugins) and `sys_scope` (application scopes) — in ONE call: a case-insensitive name match (ServiceNow's LIKE operator) runs against each table, so 'find the plugin AND the app for X' never needs a second search round.</p></div>
+<div class="tool"><code>compare_instance_data</code><p>Compare the same ServiceNow table query across two instances.</p></div>
+<div class="tool"><code>complain</code><p>File feedback about Snowpass ITSELF (this MCP server) — not about a ServiceNow instance.</p></div></section>
+<section class="toolset"><h3><code>service_portal</code> <span class="muted">(15)</span></h3>
+<div class="tool"><code>get_sp_widgets</code><p>List or search Service Portal widgets.</p></div>
+<div class="tool"><code>get_sp_widget</code><p>Get a single Service Portal widget by sys_id, widget_id (the 'id' field), or name.</p></div>
+<div class="tool"><code>create_sp_widget</code><p>Create a new Service Portal widget with optional template, CSS, client script, server script, and other properties.</p></div>
+<div class="tool"><code>update_sp_widget</code><p>Update an existing Service Portal widget by sys_id.</p></div>
+<div class="tool"><code>delete_sp_widget</code><p>Delete a Service Portal widget by sys_id.</p></div>
+<div class="tool"><code>get_sp_pages</code><p>List or search Service Portal pages.</p></div>
+<div class="tool"><code>get_sp_page</code><p>Get a single Service Portal page by sys_id or page_id (the 'id' field).</p></div>
+<div class="tool"><code>create_sp_page</code><p>Create a new Service Portal page.</p></div>
+<div class="tool"><code>update_sp_page</code><p>Update an existing Service Portal page by sys_id.</p></div>
+<div class="tool"><code>delete_sp_page</code><p>Delete a Service Portal page by sys_id.</p></div>
+<div class="tool"><code>add_widget_to_page</code><p>Add a widget to a Service Portal page by creating the container/row/column/instance hierarchy.</p></div>
+<div class="tool"><code>remove_widget_from_page</code><p>Remove a widget instance from a Service Portal page by deleting the sp_instance record.</p></div>
+<div class="tool"><code>update_widget_instance</code><p>Update a widget instance (sp_instance) properties such as title, order, widget_parameters, css, or active status.</p></div>
+<div class="tool"><code>deactivate_widget_instance</code><p>Deactivate a widget instance on a Service Portal page (sets active to false without deleting it).</p></div>
+<div class="tool"><code>get_page_layout</code><p>Fetch the full layout hierarchy of a Service Portal page: containers → rows → columns → widget instances.</p></div></section>
+<section class="toolset"><h3><code>scripting</code> <span class="muted">(1)</span></h3>
+<div class="tool"><code>execute_background_script</code><p>Execute a server-side JavaScript script on the ServiceNow instance via the Background Scripts module (sys.scripts.do).</p></div></section>
+<section class="toolset"><h3><code>debugging</code> <span class="muted">(5)</span></h3>
+<div class="tool"><code>get_system_logs</code><p>Read ServiceNow system logs (syslog table): errors, warnings and info messages from all applications and custom code, newest first.</p></div>
+<div class="tool"><code>get_transaction_logs</code><p>Read ServiceNow transaction performance logs (syslog_transaction): per-request metrics — URL, type, user, SQL time/count, CPU time, business rule time.</p></div>
+<div class="tool"><code>get_ecc_queue</code><p>Read the ServiceNow ECC queue (ecc_queue): messages between the instance and MID Servers / integrations, with direction, topic, agent, state and errors.</p></div>
+<div class="tool"><code>get_email_log</code><p>Read ServiceNow email log (sys_email): outbound and inbound notifications with delivery state and errors.</p></div>
+<div class="tool"><code>get_scheduled_jobs</code><p>Read ServiceNow scheduled jobs (sys_trigger): name, state, next run, last run, interval.</p></div></section>
+<section class="toolset"><h3><code>update_set</code> <span class="muted">(6)</span></h3>
+<div class="tool"><code>get_current_update_set</code><p>Read the update set currently selected for the calling user, and where that answer came from: 'preference' (the user's own selection), 'default' (the instance default, used only because the user has none) or 'none' (nothing selected, so metadata writes are not captured).</p></div>
+<div class="tool"><code>list_update_sets</code><p>List update sets on the instance, ordered by name.</p></div>
+<div class="tool"><code>create_update_set</code><p>Create an update set in the 'in progress' state, optionally scoped to an application.</p></div>
+<div class="tool"><code>switch_update_set</code><p>Select an update set for the calling user, by sys_id or by exact name: the switch writes the caller's sys_update_set preference.</p></div>
+<div class="tool"><code>complete_update_set</code><p>Mark an update set complete.</p></div>
+<div class="tool"><code>preview_update_set</code><p>List the updates captured in an update set, with counts by action and by target table (first 200 captured records).</p></div></section>
+
+	<footer>
+		Apache-2.0. Snowpass is a fork of <a href="https://github.com/yadav-prakhar/servicenow-mcp">servicenow-mcp</a>
+		by Prakhar Yadav, maintained by <a href="https://github.com/bry1026">Bryan Marin</a>.
+		It is an independent project, not affiliated with or endorsed by ServiceNow, Inc.
+		"ServiceNow" is a trademark of ServiceNow, Inc., used here only to describe what the
+		server connects to.
+	</footer>
+</div>
+</body>
+</html>

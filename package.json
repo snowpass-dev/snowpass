@@ -19,7 +19,8 @@
 		"format:check": "prettier --check .",
 		"inspect": "node .scripts/inspect.mjs",
 		"prepack": "npm run build",
-		"prepublishOnly": "npm run build"
+		"prepublishOnly": "npm run build",
+		"site:build": "node .scripts/site-build.mjs"
 	},
 	"bin": {
 		"snowpass": "dist/index.js"

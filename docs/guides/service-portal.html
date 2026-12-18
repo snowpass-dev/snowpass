@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Service Portal: build the UI in code — Snowpass guides</title>
+<meta name="description" content="Default to complete custom widgets written in code; read the existing portal first; AngularJS pitfalls." />
+<meta property="og:title" content="Service Portal: build the UI in code — Snowpass guides" />
+<meta property="og:description" content="Default to complete custom widgets written in code; read the existing portal first; AngularJS pitfalls." />
+<meta property="og:image" content="https://snowpass-dev.github.io/snowpass/assets/social-cover.png" />
+<link rel="icon" href="../assets/logo.svg" />
+<style>
+:root { --ink:#1c2430; --muted:#5b6878; --accent:#1d4e89; --ice:#7ce0f9; --bg:#fbfcfe; --card:#f1f5fa; --border:#dde5ee; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16.5px/1.65 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
+.page { max-width:860px; margin:0 auto; padding:34px 26px 110px; }
+nav { display:flex; align-items:center; gap:18px; margin-bottom:38px; flex-wrap:wrap; }
+nav img { width:40px; }
+nav .name { font-weight:700; font-size:19px; margin-right:auto; }
+nav a { color:var(--accent); text-decoration:none; font-size:15px; }
+nav a.current { font-weight:700; }
+h1 { font-size:34px; letter-spacing:-.02em; margin:0 0 6px; }
+h2 { font-size:24px; margin:44px 0 10px; letter-spacing:-.01em; }
+h3 { font-size:18px; margin:26px 0 8px; }
+p,li { color:#2a3443; }
+.lead { font-size:19px; color:var(--muted); margin-top:0; }
+code { font:14px/1.5 ui-monospace,"SF Mono",Menlo,monospace; background:var(--card); border:1px solid var(--border); border-radius:5px; padding:1px 6px; }
+pre { background:#0b2545; color:#dceafc; border-radius:10px; padding:16px 18px; overflow-x:auto; font:13.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace; }
+pre code { background:none; border:none; color:inherit; padding:0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; font-size:15px; }
+th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.05em; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 20px; margin:14px 0; }
+.pill { display:inline-block; background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 12px; font-size:13.5px; color:var(--muted); margin:2px 6px 2px 0; }
+.muted { color:var(--muted); }
+footer { margin-top:70px; padding-top:18px; border-top:1px solid var(--border); font-size:13.5px; color:var(--muted); }
+a { color:var(--accent); }
+.toolset h3 { margin-bottom:4px; }
+.tool { margin:10px 0 14px; }
+.tool code { font-weight:600; }
+.tool p { margin:4px 0 0; font-size:14.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="page">
+	<nav>
+		<img src="../assets/logo.svg" alt="" />
+		<span class="name">Snowpass</span>
+		<a href="../index.html">Install</a>
+		<a href="../tools.html">Tools</a>
+		<a href="../index.html#guides" class="current">Guides</a>
+		<a href="https://github.com/snowpass-dev/snowpass">GitHub</a>
+		<a href="https://www.npmjs.com/package/snowpass-mcp">npm</a>
+	</nav>
+
+<p class="muted">Served to agents as the MCP resource <code>guide://snowpass/service-portal</code>.</p>
+<h2>Service Portal: build the UI in code</h2>
+<h3>The default: write the UI as code</h3>
+<p>When asked to build a portal page or UI, write it as complete custom widgets: HTML template, client controller, server script and CSS, all in code you control. Use <code>create_sp_widget</code> / <code>update_sp_widget</code>, then place the widget on a page with <code>add_widget_to_page</code>.</p>
+<p>Don't assemble a UI out of existing out-of-the-box widgets and option tweaks unless the user asks for that. Code is reviewable, diffable and repeatable. A pile of configured instances isn't.</p>
+<h3>But read what's there first</h3>
+<p>Before changing an existing portal, read it: <code>get_sp_pages</code>, <code>get_page_layout</code>, <code>get_sp_widget</code>. Match its conventions (theme, CSS variables, the services and widgets it already uses). Reuse an existing widget when it does exactly what's needed, and don't fork it just to restyle it.</p>
+<h3>Widget code notes</h3>
+<ul>
+<li>Service Portal widgets run AngularJS 1.x. In the client controller, use <code>c.data</code> / <code>c.server.update()</code> (or <code>c.server.get()</code>) for round trips. Don't call <code>$http</code> against the Table API from the client when the server script can do it.</li>
+<li>Widget server scripts run as the logged-in user, but plain <code>GlideRecord</code> ignores ACLs, so a widget can show data that user isn't allowed to see. Use <code>GlideRecordSecure</code> for anything user-facing.</li>
+<li><strong>Blank dropdown bug:</strong> in <code>ng-options</code>, don't combine the <code>as</code> form with <code>track by</code>. <code>ng-options="x.id as x.name for x in c.items track by x.id"</code> renders an empty select even when the model holds a valid id. Drop <code>track by</code> when you use <code>as</code>. (<code>track by</code> alone, or in <code>ng-repeat</code>, is fine.)</li>
+<li>Keep widget CSS scoped to the widget's own classes. Portal pages load many widgets together.</li>
+</ul>
+
+	<footer>
+		Apache-2.0. Snowpass is a fork of <a href="https://github.com/yadav-prakhar/servicenow-mcp">servicenow-mcp</a>
+		by Prakhar Yadav, maintained by <a href="https://github.com/bry1026">Bryan Marin</a>.
+		It is an independent project, not affiliated with or endorsed by ServiceNow, Inc.
+		"ServiceNow" is a trademark of ServiceNow, Inc., used here only to describe what the
+		server connects to.
+	</footer>
+</div>
+</body>
+</html>

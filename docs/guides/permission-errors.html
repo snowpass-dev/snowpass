@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Diagnosing permission errors — Snowpass guides</title>
+<meta name="description" content="How to find which layer refused a ServiceNow request (read-only roles, ACLs, cross-scope privileges) and what not to do about it." />
+<meta property="og:title" content="Diagnosing permission errors — Snowpass guides" />
+<meta property="og:description" content="How to find which layer refused a ServiceNow request (read-only roles, ACLs, cross-scope privileges) and what not to do about it." />
+<meta property="og:image" content="https://snowpass-dev.github.io/snowpass/assets/social-cover.png" />
+<link rel="icon" href="../assets/logo.svg" />
+<style>
+:root { --ink:#1c2430; --muted:#5b6878; --accent:#1d4e89; --ice:#7ce0f9; --bg:#fbfcfe; --card:#f1f5fa; --border:#dde5ee; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16.5px/1.65 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
+.page { max-width:860px; margin:0 auto; padding:34px 26px 110px; }
+nav { display:flex; align-items:center; gap:18px; margin-bottom:38px; flex-wrap:wrap; }
+nav img { width:40px; }
+nav .name { font-weight:700; font-size:19px; margin-right:auto; }
+nav a { color:var(--accent); text-decoration:none; font-size:15px; }
+nav a.current { font-weight:700; }
+h1 { font-size:34px; letter-spacing:-.02em; margin:0 0 6px; }
+h2 { font-size:24px; margin:44px 0 10px; letter-spacing:-.01em; }
+h3 { font-size:18px; margin:26px 0 8px; }
+p,li { color:#2a3443; }
+.lead { font-size:19px; color:var(--muted); margin-top:0; }
+code { font:14px/1.5 ui-monospace,"SF Mono",Menlo,monospace; background:var(--card); border:1px solid var(--border); border-radius:5px; padding:1px 6px; }
+pre { background:#0b2545; color:#dceafc; border-radius:10px; padding:16px 18px; overflow-x:auto; font:13.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace; }
+pre code { background:none; border:none; color:inherit; padding:0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; font-size:15px; }
+th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.05em; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px 20px; margin:14px 0; }
+.pill { display:inline-block; background:var(--card); border:1px solid var(--border); border-radius:999px; padding:3px 12px; font-size:13.5px; color:var(--muted); margin:2px 6px 2px 0; }
+.muted { color:var(--muted); }
+footer { margin-top:70px; padding-top:18px; border-top:1px solid var(--border); font-size:13.5px; color:var(--muted); }
+a { color:var(--accent); }
+.toolset h3 { margin-bottom:4px; }
+.tool { margin:10px 0 14px; }
+.tool code { font-weight:600; }
+.tool p { margin:4px 0 0; font-size:14.5px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="page">
+	<nav>
+		<img src="../assets/logo.svg" alt="" />
+		<span class="name">Snowpass</span>
+		<a href="../index.html">Install</a>
+		<a href="../tools.html">Tools</a>
+		<a href="../index.html#guides" class="current">Guides</a>
+		<a href="https://github.com/snowpass-dev/snowpass">GitHub</a>
+		<a href="https://www.npmjs.com/package/snowpass-mcp">npm</a>
+	</nav>
+
+<p class="muted">Served to agents as the MCP resource <code>guide://snowpass/permission-errors</code>.</p>
+<h2>Diagnosing ServiceNow permission errors</h2>
+<p>A 403, "Insufficient rights", or "ACL Exception ... due to security constraints" has several possible causes, and they are independent. Fixing one does not fix the others. Work through these in order and stop when you find the cause.</p>
+<h3>1. Look for a role that blocks writes</h3>
+<p>Some roles take access away instead of granting it. <code>snc_read_only</code> blocks every insert, update and delete for the user who holds it, whatever other roles they have. Read-only or audit roles are often given on purpose to integration accounts.</p>
+<ul>
+<li>Query <code>sys_user_has_role</code> for the user (<code>user=&lt;sys_id&gt;</code>) and read the <strong>whole</strong> list. Don't just check that the role you expect is there.</li>
+<li>If a write is refused even though the expected role is present, look for a read-only or lockdown role. Granting more roles cannot outrank it. The fix is removing it, and that is the instance owner's call, not yours.</li>
+</ul>
+<h3>2. Check ACLs for the operation</h3>
+<p>ACLs (<code>sys_security_acl</code>) decide what the calling user may read, write, create or delete. They apply to REST calls, the UI, and anything the user's session does.</p>
+<ul>
+<li>Record ACLs and field ACLs are separate. A user can pass the record ACL (<code>incident</code>) and still be denied a field (<code>incident.short_description</code>, or the wildcard <code>incident.*</code>).</li>
+<li>A table that extends another (a custom table extending <code>task</code>) falls back to the parent's field ACLs when it has none of its own. Those can require roles the user doesn't have, so every field reads as read-only even though the record ACL passes. Fix: add <code>&lt;child_table&gt;.*</code> field ACLs on the child for the operation.</li>
+<li><code>field</code> on an ACL names one field. Granting several fields means several ACL records.</li>
+</ul>
+<h3>3. Check cross-scope access (only for scoped server code)</h3>
+<p>When server code in a scoped app (a script include, business rule or scripted REST API) reaches a table or script in another scope, the platform also checks <code>sys_scope_privilege</code> for the calling <strong>app</strong>, separately from the user's ACLs.</p>
+<ul>
+<li>This does not apply to direct REST calls from a client. Those are judged only on the user.</li>
+<li>A script that works as a background script in global scope proves nothing about the same code running inside a scoped app, and the reverse is also true.</li>
+<li>Don't guess the target scope. Read the <code>sys_scope_privilege</code> records the platform generated, or ask the owning app's team.</li>
+</ul>
+<h3>When rows go missing without an error</h3>
+<p>Row-level ACLs don't raise an error on reads. They remove rows after the page limit is applied, so a page comes back short. Snowpass's <code>get_table_data</code> warns when the instance counts more matches (<code>meta.total</code>) than it returned. To find which rows are hidden, compare a count or group-by on the same filter with the rows you can actually read.</p>
+<h3>What not to do</h3>
+<ul>
+<li>Don't capture or replay another user's session to get around a refusal. A refusal usually means a person has to decide something.</li>
+<li>Don't grant <code>admin</code> to make an error go away. Find the layer that refused and fix that.</li>
+</ul>
+
+	<footer>
+		Apache-2.0. Snowpass is a fork of <a href="https://github.com/yadav-prakhar/servicenow-mcp">servicenow-mcp</a>
+		by Prakhar Yadav, maintained by <a href="https://github.com/bry1026">Bryan Marin</a>.
+		It is an independent project, not affiliated with or endorsed by ServiceNow, Inc.
+		"ServiceNow" is a trademark of ServiceNow, Inc., used here only to describe what the
+		server connects to.
+	</footer>
+</div>
+</body>
+</html>
